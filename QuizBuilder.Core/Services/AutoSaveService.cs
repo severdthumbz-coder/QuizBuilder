@@ -151,8 +151,17 @@ public sealed class AutoSaveService : IAutoSaveService, IDisposable
         if (_disposed) return;
         _disposed = true;
 
-        _timer?.Dispose();
-        _timer = null;
+        // Wait for any in-flight timer callback before disposing the semaphore
+        // it uses: Timer.Dispose(WaitHandle) signals once no callback is running,
+        // so a tick mid-save can't call Release() on a disposed SemaphoreSlim.
+        if (_timer is { } timer)
+        {
+            using var done = new ManualResetEvent(false);
+            if (timer.Dispose(done))      // true => a callback may be running
+                done.WaitOne(TimeSpan.FromSeconds(5));
+            _timer = null;
+        }
+
         _saveLock.Dispose();
     }
 }

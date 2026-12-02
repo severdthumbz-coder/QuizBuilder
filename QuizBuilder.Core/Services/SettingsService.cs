@@ -70,6 +70,10 @@ public sealed class SettingsService : ISettingsService
 
     public void Load()
     {
+        // If a previous save crashed mid-replace on removable media, a ".bak"
+        // may hold the only complete copy; promote it before reading.
+        AtomicFile.RecoverIfInterrupted(_settingsPath);
+
         if (!File.Exists(_settingsPath))
         {
             _current = new AppSettings();
@@ -129,46 +133,14 @@ public sealed class SettingsService : ISettingsService
     public void Save()
     {
         var json = JsonSerializer.Serialize(_current, JsonOptions);
-        var tempPath = _settingsPath + ".tmp";
 
-        try
-        {
-            File.WriteAllText(tempPath, json);
+        // AtomicFile guarantees there is never an instant with no settings.json:
+        // it prefers File.Replace (atomic on NTFS) and, on FAT32/removable media,
+        // renames the old file aside and only deletes it once the new one is in
+        // place — closing the delete-then-move window the old code had.
+        AtomicFile.Write(_settingsPath, tempPath => File.WriteAllText(tempPath, json));
 
-            if (File.Exists(_settingsPath))
-            {
-                // File.Replace is atomic on NTFS. It fails on some removable
-                // filesystems (FAT32 on a USB stick), so fall back to a
-                // delete+move, which is the best available there.
-                try
-                {
-                    File.Replace(tempPath, _settingsPath, destinationBackupFileName: null);
-                }
-                catch (IOException)
-                {
-                    File.Delete(_settingsPath);
-                    File.Move(tempPath, _settingsPath);
-                }
-                catch (PlatformNotSupportedException)
-                {
-                    File.Delete(_settingsPath);
-                    File.Move(tempPath, _settingsPath);
-                }
-            }
-            else
-            {
-                File.Move(tempPath, _settingsPath);
-            }
-
-            SettingsChanged?.Invoke(this, EventArgs.Empty);
-        }
-        finally
-        {
-            if (File.Exists(tempPath))
-            {
-                try { File.Delete(tempPath); } catch (IOException) { }
-            }
-        }
+        SettingsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void AddRecentFile(string path)

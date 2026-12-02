@@ -132,6 +132,9 @@ public interface IAttemptHistoryService
     /// <summary>Attempts for one quiz, newest first.</summary>
     IReadOnlyList<AttemptRecord> ForQuiz(Guid quizId);
 
+    /// <summary>Every stored attempt across all quizzes, newest first.</summary>
+    IReadOnlyList<AttemptRecord> AllAttempts();
+
     /// <summary>This quiz's attempts for one taker (by normalized email key),
     /// including legacy records that carry no key. Newest first.</summary>
     IReadOnlyList<AttemptRecord> ForQuizAndTaker(Guid quizId, string? takerEmailKey);

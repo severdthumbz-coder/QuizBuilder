@@ -1,0 +1,72 @@
+# QuizBuilder — working rules
+
+QuizBuilder is a Windows WPF quiz-authoring app (`QuizBuilder.App`) plus a read-only
+MAUI Android player (`QuizBuilder.Player`), sharing `QuizBuilder.Core`. Mobile is
+take-only; all authoring is desktop.
+
+**Read `HANDOFF.md` first** — it's the running log of what shipped, current build
+number, and per-build detail. This file is the durable discipline; HANDOFF is history.
+
+## Projects & targets
+- `QuizBuilder.Core` — platform-neutral, multi-targeted `net8.0;net10.0`. All
+  risk-bearing logic lives here, WPF-free.
+- `QuizBuilder.App` — WPF, `net8.0-windows`, hand-rolled MVVM (`ViewModelBase`/`RelayCommand`).
+- `QuizBuilder.Player` — MAUI, `net10.0-android` (+ `net10.0-ios` on macOS only),
+  CommunityToolkit.Mvvm.
+- `QuizBuilder.Tests` — xUnit, runs against Core.
+
+## The loop (every build)
+1. Risk-bearing logic: prove it in `tools/port/<name>.py` FIRST, then translate to C#.
+   Keep port and C# in step.
+2. Write/adjust xUnit tests in Core.
+3. `python3 -I tools/validate.py` — advisory, must pass all 12 checks.
+4. Bump `build` in `version.json`; add a `VersionEntry` to `HelpViewModel.cs` (newest
+   first, **real date** — check the actual date, don't guess); update `HANDOFF.md`.
+5. Package a zip ONE folder above the repo (never inside it — `*.zip` is gitignored).
+6. Give git commands as one line: `git add -A; git commit -m "..."; git push`.
+
+**CI is the real gate** — there's no .NET SDK in the authoring environment, so builds
+can't be run here; validate.py + review + the ports are the local safety net. CI jobs:
+`core-tests` (Ubuntu), `app-build` (Windows), `android-build` (Windows), `ios-build`
+(macOS, non-blocking — hosted-runner Xcode/workload drift is not our bug).
+
+## Hard-won rules (these have each broken a build or shipped a bug)
+- **`QuizBuilder.App`: fully-qualify `System.IO.*`** (e.g. `System.IO.Path`). The WPF
+  markup-compile temp project drops the implicit `using System.IO`. The compiler is the
+  only thing that catches a missing namespace — validate.py can't.
+- **Name a type, import its namespace.** `ImportResult` is in `.Interfaces`, not
+  `.Services`; models (`QuizDocument`, `Section`) are in `.Models`. Using a type via an
+  interface return doesn't import it; naming it does.
+- **File formats never use `required`; plain get/set with defaults.** A new `required`
+  property makes every older JSON file fail to load wholesale. New fields must be
+  optional so old files still load. (`history.json` etc. serialize via
+  `SettingsService.JsonOptions` — **camelCase, case-sensitive**.)
+- **Store unambiguous values in files**: seconds not `TimeSpan`, ISO date strings not
+  serialized `DateOnly`, a day index's meaning spelled out.
+- **One source of truth per mapping.** When a type→label and a type→body switch can
+  disagree, they will (the "second switch" bug). Share one projector.
+- **Crash-safe writes go through `AtomicFile`** (`Core/Services/AtomicFile.cs`) — never
+  hand-roll `Delete(target)` + `Move(temp, target)`: a crash between them destroys the
+  very file the temp was protecting. `AtomicFile` renames the old aside and deletes it
+  LAST, so the target is never absent.
+- **Never size-check an untrusted zip entry by `entry.Length`** — it's the archive's
+  self-declared size and can lie (zip bomb). Bound the bytes actually read with
+  `AtomicFile.CopyBoundedAsync` (or the equivalent). Applies to `.qbx` and `.xlsx`.
+- **Core internals are visible to Tests only**, not App (`InternalsVisibleTo`). If App
+  needs internal logic (e.g. `JsonOptions`), expose it through a Core method, don't
+  reach in.
+- **Persistence services**: ctor takes an `overrideDirectory` defaulting to
+  `AppContext.BaseDirectory`; load-once/keep-in-memory/rewrite-on-change; tolerate a
+  corrupt file by starting fresh (never throw). Personal state lives beside the app,
+  never in the `.qbx`.
+- **Local vs UTC**: SM-2 scheduling uses a UTC day index (leave it). Anything the user
+  reads as "their day" (streaks, calendar) buckets to the LOCAL date.
+- **Widen an importer → fix existing tests.** Accepting a new input changes the error
+  for ALL other inputs; grep tests for the old rejection wording.
+
+## Output format conventions
+- xlsx/csv import+export share `QuizSheetSchema` (one column per repeated field, so no
+  in-cell delimiter can collide). CSV quoting is RFC-4180 (`CsvGrid`).
+- A deliverable asked for as a feature (not a file format) ships as the matching
+  artifact; a zip is a full project snapshot — extract it over the working copy before
+  git sees changes.

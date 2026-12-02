@@ -122,6 +122,17 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 55, "2026-12-02", new[]
+        {
+            "Hardening and polish from a full code review. Saving a quiz, your settings, and your study history is now fully crash-safe: an interrupted save (a pulled USB stick, a power cut) can never leave you with a missing or half-written file — the previous version is always preserved until the new one is safely in place.",
+            "Opening a quiz or importing a spreadsheet is now protected against malformed or malicious files that try to expand to an enormous size; such files are refused cleanly instead of overwhelming the app.",
+            "Short-answer marking is a little more forgiving in ways that only ever help a correct answer: accents typed differently (\"café\") and extra spaces between words no longer cause a right answer to be marked wrong. Case sensitivity still works exactly as the question's author set it.",
+            "Fixed a matching question that could be impossible to score 100% on if a pair was left with a blank right-hand value; such pairs are no longer counted against you.",
+        }),
+        new VersionEntry("0.26.0", 54, "2026-10-12", new[]
+        {
+            "New: study streaks and a review calendar on the Review tab. A panel shows your current and longest streak and a month heatmap shaded by how much you studied each day, with today ringed. A day counts whenever you review cards OR sit a quiz, so showing up in any form keeps the streak alive. Studying late in the evening still lands on the right day, and a streak you kept yesterday isn't marked broken just because today isn't over yet.",
+        }),
         new VersionEntry("0.26.0", 53, "2026-10-12", new[]
         {
             "New: \"Practice wrong answers\" on the Take tab. It builds a sitting from just the questions you most recently got wrong on this quiz, marked and recorded like any other attempt — so getting one right drops it from the set next time. The button shows how many are waiting, and is greyed out when you've cleared them all.",

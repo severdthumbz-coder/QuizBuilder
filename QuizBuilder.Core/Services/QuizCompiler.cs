@@ -288,7 +288,7 @@ public sealed class QuizCompiler : IQuizCompiler
             if (share >= all.Count) return all;
             if (share <= 0) return new List<Question>();
 
-            return all.OrderBy(_ => rng.Next()).Take(share).ToList();
+            return TakeRandom(all, share, rng);
         }
 
         if (settings.SelectionMode != QuestionSelectionMode.ExactCountPerSection)
@@ -324,7 +324,28 @@ public sealed class QuizCompiler : IQuizCompiler
 
         // Take a RANDOM subset, not the first N: otherwise "pick 5 of 20" hands
         // every student the same five questions.
-        return all.OrderBy(_ => rng.Next()).Take(want).ToList();
+        return TakeRandom(all, want, rng);
+    }
+
+    /// <summary>
+    /// An unbiased random subset of <paramref name="count"/> items via a partial
+    /// Fisher-Yates, rather than OrderBy(_ => rng.Next()). The OrderBy form is
+    /// subtly biased and lazily re-evaluates its key, the same trap Shuffle was
+    /// written to avoid; this keeps selection consistent with that choice.
+    /// </summary>
+    private static List<T> TakeRandom<T>(IReadOnlyList<T> source, int count, Random rng)
+    {
+        var pool = source.ToList();
+        var n = pool.Count;
+        var take = Math.Clamp(count, 0, n);
+
+        for (var i = 0; i < take; i++)
+        {
+            var j = rng.Next(i, n);
+            (pool[i], pool[j]) = (pool[j], pool[i]);
+        }
+
+        return pool.GetRange(0, take);
     }
 
     /// <summary>

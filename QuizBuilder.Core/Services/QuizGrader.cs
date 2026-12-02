@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using QuizBuilder.Core.Interfaces;
 using QuizBuilder.Core.Models;
 
@@ -244,19 +245,30 @@ public sealed class QuizGrader : IQuizGrader
     {
         if (question.Pairs.Count == 0) return 0;
 
+        // Only pairs with a non-blank Right are gradable: the compiler filters a
+        // blank Right out of the options the taker can pick (BuildMatchingOptions),
+        // so counting it in the denominator would put 100% out of reach through
+        // no fault of the student. Grade over exactly what was answerable.
+        var gradable = question.Pairs
+            .Select((pair, index) => (pair, index))
+            .Where(x => !string.IsNullOrWhiteSpace(x.pair.Right))
+            .ToList();
+
+        if (gradable.Count == 0) return 0;
+
         var hits = 0;
 
-        for (var i = 0; i < question.Pairs.Count; i++)
+        foreach (var (pair, index) in gradable)
         {
-            if (!answer.MatchAnswers.TryGetValue(i, out var given)) continue;
+            if (!answer.MatchAnswers.TryGetValue(index, out var given)) continue;
 
             // Ordinal: these are values picked from a list, not typed, so any
             // difference is a real difference. Distractors match nothing by
             // construction -- they are not any pair's Right.
-            if (string.Equals(given, question.Pairs[i].Right, StringComparison.Ordinal)) hits++;
+            if (string.Equals(given, pair.Right, StringComparison.Ordinal)) hits++;
         }
 
-        return (double)hits / question.Pairs.Count * question.Points;
+        return (double)hits / gradable.Count * question.Points;
     }
 
     /// <summary>
@@ -317,8 +329,30 @@ public sealed class QuizGrader : IQuizGrader
     private static bool Matches(string given, IEnumerable<string> accepted, bool caseSensitive)
     {
         var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-        var trimmed = given.Trim();
+        var normalizedGiven = Normalize(given);
+        if (normalizedGiven.Length == 0) return false;
 
-        return accepted.Any(a => string.Equals(trimmed, a?.Trim(), comparison));
+        return accepted.Any(a => string.Equals(normalizedGiven, Normalize(a), comparison));
+    }
+
+    /// <summary>
+    /// Canonicalises a typed answer before comparison with two SAFE steps that
+    /// can only let a legitimately-correct answer match, never a wrong one:
+    ///   - Unicode NFC, so a combining accent ("cafe"+◌́) equals its precomposed
+    ///     form ("café") -- different keyboards/OSes produce different bytes for
+    ///     the same letters;
+    ///   - collapse every run of whitespace to one space and trim, so "New   York"
+    ///     equals "New York" and stray leading/trailing spaces never fail a match.
+    /// Case is still the author's per-question choice, applied after this.
+    /// </summary>
+    private static string Normalize(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return string.Empty;
+
+        var composed = text.Normalize(NormalizationForm.FormC);
+
+        // string.Split with no args splits on any Unicode whitespace run and
+        // drops empties, so this both collapses internal runs and trims.
+        return string.Join(' ', composed.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     }
 }

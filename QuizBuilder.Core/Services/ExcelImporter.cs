@@ -37,6 +37,14 @@ public sealed class ExcelImporter : IExcelImporter
     private static readonly XNamespace R =
         "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
+    /// <summary>
+    /// Cap on any single decompressed XML part, and on the whole CSV text. This
+    /// is an importer for files someone ELSE made, so a crafted or corrupt
+    /// archive must not be able to inflate a tiny entry into an OOM. 64 MiB is
+    /// far beyond any real quiz workbook.
+    /// </summary>
+    private const long MaxPartBytes = 64L * 1024 * 1024;
+
     public ImportResult Read(Stream stream)
     {
         ArgumentNullException.ThrowIfNull(stream);
@@ -88,6 +96,31 @@ public sealed class ExcelImporter : IExcelImporter
         }
     }
 
+    /// <summary>
+    /// Loads a zip entry's XML, but decompresses no more than
+    /// <see cref="MaxPartBytes"/> first. A ZipArchiveEntry's declared Length can
+    /// understate the real decompressed size, so the entry is streamed through a
+    /// byte cap before parsing. Returns null when the cap is exceeded.
+    /// </summary>
+    private static XDocument? LoadBoundedXml(ZipArchiveEntry entry)
+    {
+        using var source = entry.Open();
+        using var buffer = new MemoryStream();
+
+        var copyBuffer = new byte[81920];
+        long total = 0;
+        int read;
+        while ((read = source.Read(copyBuffer, 0, copyBuffer.Length)) > 0)
+        {
+            total += read;
+            if (total > MaxPartBytes) return null;
+            buffer.Write(copyBuffer, 0, read);
+        }
+
+        buffer.Position = 0;
+        return XDocument.Load(buffer);
+    }
+
     // --- CSV --------------------------------------------------------------- //
 
     /// <summary>
@@ -98,6 +131,12 @@ public sealed class ExcelImporter : IExcelImporter
     /// </summary>
     private ImportResult ReadCsv(Stream stream)
     {
+        // Guard the size up front: a CSV is uncompressed, so its byte length is
+        // honest, but it is still a file someone else made. Refuse an absurd one
+        // rather than reading it all into a string.
+        if (stream.CanSeek && stream.Length > MaxPartBytes)
+            return ImportResult.Failed("That file is too large to import.");
+
         string text;
         using (var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, leaveOpen: true))
             text = reader.ReadToEnd();
@@ -156,8 +195,12 @@ public sealed class ExcelImporter : IExcelImporter
 
         var sharedStrings = ReadSharedStrings(archive);
 
-        using var sheetStream = sheetEntry.Open();
-        var sheet = XDocument.Load(sheetStream);
+        if (sheetEntry.Length > MaxPartBytes)
+            return ImportResult.Failed("That worksheet is implausibly large.");
+
+        var sheet = LoadBoundedXml(sheetEntry);
+        if (sheet is null)
+            return ImportResult.Failed("That worksheet is implausibly large.");
 
         var rows = sheet.Descendants(S + "row").ToList();
         if (rows.Count == 0)
@@ -260,9 +303,8 @@ public sealed class ExcelImporter : IExcelImporter
         var workbookEntry = archive.GetEntry("xl/workbook.xml");
         if (workbookEntry is null) return null;
 
-        XDocument workbook;
-        using (var stream = workbookEntry.Open())
-            workbook = XDocument.Load(stream);
+        var workbook = LoadBoundedXml(workbookEntry);
+        if (workbook is null) return null;
 
         var sheets = workbook.Descendants(S + "sheet").ToList();
         if (sheets.Count == 0) return null;
@@ -279,9 +321,8 @@ public sealed class ExcelImporter : IExcelImporter
         var relsEntry = archive.GetEntry("xl/_rels/workbook.xml.rels");
         if (relsEntry is null) return null;
 
-        XDocument rels;
-        using (var stream = relsEntry.Open())
-            rels = XDocument.Load(stream);
+        var rels = LoadBoundedXml(relsEntry);
+        if (rels is null) return null;
 
         var relationship = rels.Root?.Elements()
             .FirstOrDefault(e => (string?)e.Attribute("Id") == relationshipId);
@@ -299,8 +340,8 @@ public sealed class ExcelImporter : IExcelImporter
         var entry = archive.GetEntry("xl/sharedStrings.xml");
         if (entry is null) return new List<string>();
 
-        using var stream = entry.Open();
-        var document = XDocument.Load(stream);
+        var document = LoadBoundedXml(entry);
+        if (document is null) return new List<string>();   // implausibly large: treat as none
 
         // Concatenate every <t> in the item: Excel splits styled text into
         // multiple runs, so taking the first would truncate "Hello world" to

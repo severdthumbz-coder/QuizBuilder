@@ -15,6 +15,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- Header -->
@@ -232,5 +233,98 @@
                     BorderThickness="0"
                     ToolTip="Knew it easily — longer until it returns" />
         </StackPanel>
+
+        <!-- Study streak + review calendar. Shown once there is any study
+             history (a review or a quiz sitting on any day). -->
+        <Border Grid.Row="3"
+                Margin="0,20,0,0"
+                Padding="16"
+                CornerRadius="10"
+                Background="{DynamicResource Brush.Surface}"
+                BorderBrush="{DynamicResource Brush.Border}"
+                BorderThickness="1"
+                Visibility="{Binding HasStreak, Converter={StaticResource BoolVis}}">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <StackPanel Margin="0,0,32,0">
+                        <TextBlock Text="Current streak" Style="{StaticResource Hint}" />
+                        <TextBlock Text="{Binding CurrentStreakText}"
+                                   FontFamily="{DynamicResource Font.Family}"
+                                   FontSize="{DynamicResource Font.Size.Subtitle}"
+                                   FontWeight="{DynamicResource Font.Weight.Bold}"
+                                   Foreground="{DynamicResource Brush.Accent}" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="Longest streak" Style="{StaticResource Hint}" />
+                        <TextBlock Text="{Binding LongestStreakText}"
+                                   FontFamily="{DynamicResource Font.Family}"
+                                   FontSize="{DynamicResource Font.Size.Subtitle}"
+                                   FontWeight="{DynamicResource Font.Weight.Bold}"
+                                   Foreground="{DynamicResource Brush.TextPrimary}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <TextBlock Text="{Binding CalendarMonthLabel}"
+                           FontFamily="{DynamicResource Font.Family}"
+                           FontSize="{DynamicResource Font.Size.Body}"
+                           FontWeight="{DynamicResource Font.Weight.Bold}"
+                           Foreground="{DynamicResource Brush.TextPrimary}"
+                           Margin="0,16,0,6" />
+
+                <!-- Weekday header -->
+                <UniformGrid Columns="7" MaxWidth="280" HorizontalAlignment="Left">
+                    <TextBlock Text="S" Style="{StaticResource Hint}" HorizontalAlignment="Center" />
+                    <TextBlock Text="M" Style="{StaticResource Hint}" HorizontalAlignment="Center" />
+                    <TextBlock Text="T" Style="{StaticResource Hint}" HorizontalAlignment="Center" />
+                    <TextBlock Text="W" Style="{StaticResource Hint}" HorizontalAlignment="Center" />
+                    <TextBlock Text="T" Style="{StaticResource Hint}" HorizontalAlignment="Center" />
+                    <TextBlock Text="F" Style="{StaticResource Hint}" HorizontalAlignment="Center" />
+                    <TextBlock Text="S" Style="{StaticResource Hint}" HorizontalAlignment="Center" />
+                </UniformGrid>
+
+                <!-- Day squares -->
+                <ItemsControl ItemsSource="{Binding CalendarItems}"
+                              MaxWidth="280" HorizontalAlignment="Left" Margin="0,2,0,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="7" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Width="34" Height="34" Margin="2" ToolTip="{Binding Tooltip}">
+                                <!-- Base cell: faint outline so empty days are still a grid. -->
+                                <Border CornerRadius="6"
+                                        Background="{DynamicResource Brush.Background}"
+                                        BorderBrush="{DynamicResource Brush.Border}"
+                                        BorderThickness="1"
+                                        Visibility="{Binding IsBlank, Converter={StaticResource BoolVisInv}}" />
+                                <!-- Activity fill, opacity by intensity. -->
+                                <Border CornerRadius="6"
+                                        Background="{DynamicResource Brush.Accent}"
+                                        Opacity="{Binding FillOpacity}"
+                                        Visibility="{Binding IsBlank, Converter={StaticResource BoolVisInv}}" />
+                                <!-- Today / streak accent ring. -->
+                                <Border CornerRadius="6"
+                                        BorderBrush="{DynamicResource Brush.Accent}"
+                                        BorderThickness="2"
+                                        Visibility="{Binding IsToday, Converter={StaticResource BoolVis}}" />
+                                <TextBlock Text="{Binding DayNumber}"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           FontFamily="{DynamicResource Font.Family}"
+                                           FontSize="{DynamicResource Font.Size.Caption}"
+                                           Foreground="{DynamicResource Brush.TextPrimary}"
+                                           Visibility="{Binding IsBlank, Converter={StaticResource BoolVisInv}}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Text="A day counts when you review cards or sit a quiz."
+                           Style="{StaticResource Hint}"
+                           Margin="0,8,0,0" />
+            </StackPanel>
+        </Border>
     </Grid>
 </UserControl>

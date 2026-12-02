@@ -36,10 +36,14 @@ public sealed class QuizPackageService : IQuizPackageService
             throw new ArgumentException("Image is empty.", nameof(imageBytes));
 
         // Content-addressed: identical bytes always land on the same path, so
-        // the same picture on ten questions is stored once.
+        // the same picture on ten questions is stored once. 32 hex chars = 128
+        // bits of the digest: enough that a collision between two DIFFERENT
+        // images (which would alias them into one) is not a practical concern
+        // even for a large bank. Older files keep their 16-char paths — those are
+        // read and re-saved verbatim, so widening only affects newly added images.
         var hash = Convert.ToHexString(SHA256.HashData(imageBytes)).ToLowerInvariant();
         var extension = SafeExtension(originalFileName);
-        var relativePath = $"{ImageDirectory}{hash[..16]}{extension}";
+        var relativePath = $"{ImageDirectory}{hash[..32]}{extension}";
 
         _images[relativePath] = imageBytes;
         return relativePath;
@@ -110,54 +114,41 @@ public sealed class QuizPackageService : IQuizPackageService
         // the archive forever, growing the file on every save.
         var referenced = CollectReferencedImages(document);
 
-        // Write to a temp file and move into place, so an interrupted save
-        // never destroys the user's previous .qbx.
-        var tempPath = filePath + ".tmp";
-
-        try
+        // AtomicFile writes to a temp file and swaps it into place so an
+        // interrupted save never destroys the user's previous .qbx — and, unlike
+        // the old delete-then-move, never leaves an instant with no file there.
+        await AtomicFile.WriteAsync(filePath, async tempPath =>
         {
-            await using (var fileStream = new FileStream(
-                tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
-            using (var archive = new ZipArchive(fileStream, ZipArchiveMode.Create))
+            await using var fileStream = new FileStream(
+                tempPath, FileMode.Create, FileAccess.Write, FileShare.None);
+            using var archive = new ZipArchive(fileStream, ZipArchiveMode.Create);
+
+            var manifest = new PackageManifest
             {
-                var manifest = new PackageManifest
-                {
-                    FormatVersion = CurrentFormatVersion,
-                    AppVersion = typeof(QuizPackageService).Assembly
-                        .GetName().Version?.ToString() ?? "0.0.0",
-                    SavedUtc = DateTimeOffset.UtcNow,
-                };
+                FormatVersion = CurrentFormatVersion,
+                AppVersion = typeof(QuizPackageService).Assembly
+                    .GetName().Version?.ToString() ?? "0.0.0",
+                SavedUtc = DateTimeOffset.UtcNow,
+            };
 
-                await WriteJsonEntryAsync(archive, ManifestEntry, manifest, cancellationToken);
-                await WriteJsonEntryAsync(archive, QuizEntry, document, cancellationToken);
+            await WriteJsonEntryAsync(archive, ManifestEntry, manifest, cancellationToken);
+            await WriteJsonEntryAsync(archive, QuizEntry, document, cancellationToken);
 
-                foreach (var relativePath in referenced)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-
-                    var bytes = GetImage(relativePath) ?? imageResolver?.Invoke(relativePath);
-                    if (bytes is null || bytes.Length == 0) continue;
-
-                    var entry = archive.CreateEntry(relativePath, CompressionLevel.NoCompression);
-                    // PNG/JPEG are already compressed; deflating them again
-                    // costs CPU and saves ~nothing, so store them raw.
-
-                    await using var entryStream = entry.Open();
-                    await entryStream.WriteAsync(bytes, cancellationToken);
-                }
-            }
-
-            if (File.Exists(filePath)) File.Delete(filePath);
-            File.Move(tempPath, filePath);
-        }
-        catch
-        {
-            if (File.Exists(tempPath))
+            foreach (var relativePath in referenced)
             {
-                try { File.Delete(tempPath); } catch (IOException) { }
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var bytes = GetImage(relativePath) ?? imageResolver?.Invoke(relativePath);
+                if (bytes is null || bytes.Length == 0) continue;
+
+                var entry = archive.CreateEntry(relativePath, CompressionLevel.NoCompression);
+                // PNG/JPEG are already compressed; deflating them again
+                // costs CPU and saves ~nothing, so store them raw.
+
+                await using var entryStream = entry.Open();
+                await entryStream.WriteAsync(bytes, cancellationToken);
             }
-            throw;
-        }
+        });
     }
 
     /// <summary>
@@ -238,15 +229,23 @@ public sealed class QuizPackageService : IQuizPackageService
                     continue;
                 }
 
+                // Fast reject on an honest header...
                 if (entry.Length > MaxEntryBytes)
                 {
                     warnings.Add($"Skipped oversized image: {entry.FullName}");
                     continue;
                 }
 
+                // ...but entry.Length is the zip's self-declared size and can lie,
+                // so the real guard caps the bytes actually decompressed. A crafted
+                // entry claiming 1 KB that inflates to gigabytes is stopped here.
                 await using var entryStream = entry.Open();
                 using var buffer = new MemoryStream();
-                await entryStream.CopyToAsync(buffer, cancellationToken);
+                if (!await AtomicFile.CopyBoundedAsync(entryStream, buffer, MaxEntryBytes, cancellationToken))
+                {
+                    warnings.Add($"Skipped oversized image: {entry.FullName}");
+                    continue;
+                }
                 _images[entry.FullName] = buffer.ToArray();
             }
 
@@ -325,8 +324,15 @@ public sealed class QuizPackageService : IQuizPackageService
         if (entry.Length > MaxEntryBytes)
             throw new QuizPackageException($"Entry '{entryName}' is implausibly large.");
 
+        // Decompress through a bounded copy first: the declared Length above can
+        // understate the true size, so cap the bytes actually read before parsing.
         await using var stream = entry.Open();
-        return await JsonSerializer.DeserializeAsync<T>(stream, SettingsService.JsonOptions, ct);
+        using var buffer = new MemoryStream();
+        if (!await AtomicFile.CopyBoundedAsync(stream, buffer, MaxEntryBytes, ct))
+            throw new QuizPackageException($"Entry '{entryName}' is implausibly large.");
+
+        buffer.Position = 0;
+        return await JsonSerializer.DeserializeAsync<T>(buffer, SettingsService.JsonOptions, ct);
     }
 
     private sealed class PackageManifest

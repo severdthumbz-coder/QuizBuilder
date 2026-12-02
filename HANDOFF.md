@@ -1,8 +1,107 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 53 (stage `wrong-answers-and-stats`)
-**Deliverable:** `QuizBuilder_v0.26.0.53.zip` (kept in a sibling folder, outside the repo tree)
-**Status:** **b53 adds PRACTICE WRONG ANSWERS + PER-QUIZ STATISTICS (desktop).**
+**Last shipped:** v0.26.0 build 55 (stage `review-hardening`)
+**Deliverable:** `QuizBuilder_v0.26.0.55.zip` (kept in a sibling folder, outside the repo tree)
+**Status:** **b55 is a CODE-REVIEW HARDENING pass — no new user features.** Nine findings
+from a full review, logic proven in `tools/port/b55_review_fixes_port.py` (18 checks) first.
+
+**What shipped in b55:**
+- **New `QuizBuilder.Core/Services/AtomicFile.cs`** — the one place for crash-safe writes
+  and bounded copies, replacing three hand-rolled (and subtly wrong) copies.
+  `Write`/`WriteAsync(path, writeToTemp)` → prefers `File.Replace` (atomic on NTFS), falls
+  back on FAT32/removable to **rename-old-aside → move-new-in → delete-old**, which (unlike
+  the old `Delete`+`Move`) never leaves the target absent for an instant. `RecoverIfInterrupted`
+  promotes a leftover `.bak` on next launch. `CopyBoundedAsync` caps bytes actually read.
+- **C2 (data-loss window) fixed everywhere** — `QuizPackageService.SaveAsync`,
+  `SettingsService.Save`, `StudyActivityStore.Persist` all route through `AtomicFile` now.
+  `SettingsService.Load` calls `RecoverIfInterrupted` first. **[LESSON] `Delete(target)` then
+  `Move(temp,target)` has a crash window that destroys the file the temp was protecting —
+  always rename the old aside and delete it LAST.**
+- **C1 (zip-bomb) fixed** — `ZipArchiveEntry.Length` is the archive's self-declared size and
+  can lie, so the real cap is on bytes decompressed: `QuizPackageService` image + JSON reads
+  go through `CopyBoundedAsync`; `ExcelImporter` XML parts go through a bounded `LoadBoundedXml`,
+  CSV via an up-front size check (`MaxPartBytes` = 64 MiB). **[LESSON] never size-check an
+  untrusted zip entry by its declared Length — bound the actual read.**
+- **F1** — `QuizGrader.ScoreMatching` now grades only pairs with a non-blank `Right` (the ones
+  the compiler actually offers), so a blank pair can't make 100% unreachable.
+- **F3** — short-answer `Matches` adds two SAFE normalizations (Unicode NFC + collapse internal
+  whitespace/trim) that can only help a correct answer; case sensitivity still per-question.
+- **F2** — `AutoSaveService.Dispose` waits on the in-flight timer callback (`Timer.Dispose(WaitHandle)`)
+  before disposing the semaphore, closing an `ObjectDisposedException`-on-timer-thread race.
+- **F4** — `GitHubService` rethrows a genuine caller cancellation instead of reporting it as a timeout.
+- **Optimizations** — image content-hash widened 16→32 hex chars (128-bit; old files' 16-char
+  paths are read/re-saved verbatim, so no migration); `QuizCompiler` random question SELECTION
+  switched from biased `OrderBy(rng.Next())` to a partial Fisher-Yates (`TakeRandom`), matching
+  the shuffle the rest of the file already uses (seed reproducibility preserved).
+- **Tests:** `QuizBuilder.Tests/ReviewFixesB55Tests.cs` — matching blank-Right winnable/zero,
+  NFC + whitespace + case for short answers + wrong-answer safety, AtomicFile replace/create/
+  throw-leaves-original/recover/bounded-copy, a real zip-bomb `.qbx` entry skipped, save→load
+  round-trip over the new atomic path.
+
+**Not broken:** existing image-path tests use literal paths (not `AddImage`'s hash), and compiler
+tests assert counts + seed-reproducibility (not absolute identities), so the hash-width and
+selection-algorithm changes leave them green. validate.py: ALL 12 PASS. **CI is the real gate.**
+
+---
+
+### Earlier status (b54): STUDY STREAKS + REVIEW CALENDAR (desktop). Core-first: the
+streak math was proven in `tools/port/study_streak_port.py` (20 checks) before C#.
+**Scope [J-confirmed]: DESKTOP now, Android follow-up.** **[DESIGN, decided — J
+delegated]** a "study day" = ANY review activity that day (an SR card review OR a
+quiz sitting), so showing up in any form keeps the streak. Display = calendar
+heatmap + current/longest counters.
+
+**The data problem this solved:** `ReviewState` keeps only each card's LAST review
+day (overwritten every review) — it CANNOT reconstruct which days you studied. Quiz
+attempts DO carry full timestamps (attempt history). So reviews needed a new log;
+attempts come free.
+
+**What shipped in b54:**
+- **`IStudyActivityStore` / `StudyActivityStore` (Core, new).** Append-only log of the
+  distinct LOCAL days review happened. Stores ISO date strings ("yyyy-MM-dd") in
+  `study-activity.json` beside the app (personal state, never in .qbx), same
+  load-once/rewrite/corrupt-tolerant pattern as `ReviewProgressStore`. Day strings
+  (not serialised `DateOnly`) for the same unambiguous-file-format reason as the
+  attempt record's seconds. `RecordToday`/`RecordDay`/`AllDays`/`Clear` + event.
+  Registered in `CoreServiceRegistration`.
+- **`StudyStreakService` (Core, static) + `StreakSummary`/`CalendarCell`.** Pure date
+  math over the union of activity days. **Current streak** = consecutive days ending
+  at today, with the GRACE rule (anchor at today if studied today, else yesterday,
+  else 0 — so a live streak isn't "broken" at 9am before you've studied). **Longest**
+  = longest run anywhere. **MonthCells** = per-day heatmap counts + current-streak
+  flags. All proven in the port.
+- **`AttemptHistoryService.AllAttempts()` (+ interface).** Every attempt across all
+  quizzes, newest first — streaks are GLOBAL, not per-quiz.
+- **Local-day bucketing [LESSON].** Streaks live in the user's calendar, not UTC (the
+  existing SM-2 day index is UTC and stays that way for SCHEDULING — untouched). SR
+  reviews are recorded at the UI with `DateOnly.FromDateTime(DateTime.Now)` (local);
+  attempts are bucketed `record.TakenAt.ToLocalTime()`. An 11pm session lands on the
+  right day.
+- **Desktop UI (Review tab):** `ReviewViewModel` gained `IStudyActivityStore` +
+  `IAttemptHistoryService`; `Grade()` now calls `_activity.RecordToday()` after a
+  grade (quiz days need NO hook — read from attempt history at display time);
+  `RefreshStreak()` unions both sources and exposes `CurrentStreakText`/
+  `LongestStreakText`/`HasStreak`/`CalendarItems`/`CalendarMonthLabel`. New
+  `CalendarItemViewModel` carries per-square fill opacity (3 intensity steps),
+  today/blank flags and a tooltip, with weekday-aligned lead-in blanks. `ReviewView.xaml`
+  got a 4th grid row: a streak card (two counters + a 7-col UniformGrid heatmap using
+  `Brush.Accent` fills by opacity, today ringed), gated on `HasStreak`. VM is
+  DI-resolved so no code-behind ctor change.
+- **Tests:** `QuizBuilder.Tests/StudyStreakTests.cs` — current streak (today, grace,
+  broken, gap, empty), longest (run pick, single, empty), summarize (dup-day collapse,
+  longest>=current, empty), month cells (span, counts, streak flags, empty day),
+  current-streak-days grace anchor, and the store (distinct round-trip, clear persists,
+  corrupt tolerance, malformed-date skip, change-event only on real change).
+
+validate.py: ALL 12 PASS (ItemsSource count 54 — the new CalendarItems binding). **CI
+is the real gate.** Watch core-tests + app-build.
+
+**ANDROID FOLLOW-UP (growing):** per b53, port stats + wrong-answers to the Player;
+now also the streak/calendar — `StudyStreakService` + `IStudyActivityStore` are shared
+Core, so the Player needs the same `RecordToday()` hook on its review-grade path plus a
+compact streak view. The Player already has attempt history for the quiz-day half.
+
+**b53 added PRACTICE WRONG ANSWERS + PER-QUIZ STATISTICS (desktop).**
 Core-first: the selection rule and stats aggregates were proven in
 `tools/port/wrong_answers_stats_port.py` (24 checks) before any C#.
 **[DESIGN, decided — J delegated the choice]** wrong-set rule = "still wrong on

@@ -47,6 +47,13 @@ public sealed class AttemptHistoryService : IAttemptHistoryService
             .OrderByDescending(a => a.TakenAt)
             .ToList();
 
+    /// <summary>Every stored attempt across all quizzes, newest first. Used by the
+    /// study-streak calendar, which is global rather than per-quiz.</summary>
+    public IReadOnlyList<AttemptRecord> AllAttempts() =>
+        _attempts
+            .OrderByDescending(a => a.TakenAt)
+            .ToList();
+
     /// <summary>
     /// This quiz's attempts for one taker: records whose stored email key matches
     /// the signed-in taker, plus legacy records that carry no key (shown to

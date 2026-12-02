@@ -79,6 +79,10 @@ public sealed class GitHubService : IGitHubService, IDisposable
                 ? GitHubResult.Ok("That token works.")
                 : GitHubResult.Ok($"Signed in as {login}.", $"https://github.com/{login}");
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;   // a real caller-requested cancellation is not a timeout
+        }
         catch (Exception ex)
         {
             return GitHubResult.Failed(Describe(ex));
@@ -147,6 +151,10 @@ public sealed class GitHubService : IGitHubService, IDisposable
 
             return GitHubResult.Ok($"{verb} {cleanPath} on {repository.FullName}.", htmlUrl ?? repository.HtmlUrl);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;   // a real caller-requested cancellation is not a timeout
+        }
         catch (Exception ex)
         {
             return GitHubResult.Failed(Describe(ex));
@@ -191,6 +199,10 @@ public sealed class GitHubService : IGitHubService, IDisposable
 
             return GitHubResult.Ok(
                 "Pages enabled. It can take a minute or two for the site to appear.", url);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;   // a real caller-requested cancellation is not a timeout
         }
         catch (Exception ex)
         {
