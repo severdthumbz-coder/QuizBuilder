@@ -122,6 +122,10 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 56, "2026-12-02", new[]
+        {
+            "Fixed a crash that stopped the app from starting at all: the Review tab referenced a text style it didn't define, which made the whole app fail to open with no window and no error. The style is now defined where it's used. If an unexpected startup error ever happens again, the app now writes the details to a crash.log next to the program and shows them, instead of closing silently.",
+        }),
         new VersionEntry("0.26.0", 55, "2026-12-02", new[]
         {
             "Hardening and polish from a full code review. Saving a quiz, your settings, and your study history is now fully crash-safe: an interrupted save (a pulled USB stick, a power cut) can never leave you with a missing or half-written file — the previous version is always preserved until the new one is safely in place.",

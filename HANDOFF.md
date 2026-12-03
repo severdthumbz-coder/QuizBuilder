@@ -1,8 +1,39 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 55 (stage `review-hardening`)
-**Deliverable:** `QuizBuilder_v0.26.0.55.zip` (kept in a sibling folder, outside the repo tree)
-**Status:** **b55 is a CODE-REVIEW HARDENING pass — no new user features.** Nine findings
+**Last shipped:** v0.26.0 build 56 (stage `startup-crash-fix`)
+**Deliverable:** `QuizBuilder_v0.26.0.56.zip` (kept in a sibling folder, outside the repo tree)
+**Status:** **b56 fixes a STARTUP CRASH that shipped in b54 and survived through b55.**
+The app failed to launch at all — no window, nothing in the Windows event log, exit code
+`0xE0434352` (unhandled managed exception). Diagnosed live over the device bridge by
+capturing the exe's stderr: `XamlParseException: Cannot find resource named 'Hint'` thrown
+from `ReviewView.InitializeComponent()` during startup (the shell builds every tab, so one
+bad view kills the app before any window shows).
+
+**Root cause:** `Hint`/`Heading`/`Card` are PER-VIEW LOCAL styles — every tab defines its own
+in `<UserControl.Resources>`. The b54 study-streak panel added `{StaticResource Hint}` to
+`ReviewView.xaml`, which never defined it. `StaticResource` resolves at PARSE time and THROWS
+on a missing key (unlike `DynamicResource`, which is silent). It compiles clean and no Core
+test constructs a WPF view, so neither the compiler, validate.py, nor CI caught it — only a
+real launch does. **[LESSON] a view using `{StaticResource X}` must define X locally or merge
+a dictionary that does; these are per-view, NOT global.**
+
+**Fixes in b56:**
+- `ReviewView.xaml`: added the `Card`/`Heading`/`Hint` styles to its resources, copied verbatim
+  from `TakeView` (only `Hint` was referenced, but all three added for parity).
+- `App.xaml.cs`: added global `AppDomain.UnhandledException` + `DispatcherUnhandledException`
+  handlers (`LogCrash`) that write the full exception to `crash.log` beside the exe and show a
+  MessageBox — so a startup failure is never again silent. (`System.IO.*` fully qualified per
+  house rule.)
+- `tools/validate.py`: NEW check [13] — every `{StaticResource Key}` style ref in a view must
+  resolve to an `x:Key` in that file or a merged dictionary (resolves both `pack://` and
+  `/Asm;component/` URIs). This check fails on the exact b55 bug and now gates every build.
+
+validate.py: ALL 13 CHECKS PASS. **Note for the future: CI publishes but never RUNS the exe, so
+a startup crash is invisible to CI — validate.py [13] is now the gate for this class.**
+
+---
+
+### Earlier status (b55): CODE-REVIEW HARDENING pass — no new user features. Nine findings
 from a full review, logic proven in `tools/port/b55_review_fixes_port.py` (18 checks) first.
 
 **What shipped in b55:**

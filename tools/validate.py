@@ -228,6 +228,73 @@ def check_resource_keys():
             ok(f"{rel}: {len(used)} keys resolve")
 
 
+def check_static_resource_keys():
+    """
+    Every {StaticResource Key} in a view must resolve to an x:Key defined in the
+    SAME file or in a ResourceDictionary that file merges. Unlike DynamicResource
+    (resolved at runtime, missing key -> silent), a missing StaticResource throws
+    a XamlParseException WHEN THE VIEW IS CONSTRUCTED -- which for a startup tab
+    means the whole app dies before any window shows, with nothing logged. This
+    compiles clean and no Core test touches a WPF view, so only this check (or a
+    live launch) catches it. b55 shipped exactly this: ReviewView referenced
+    {StaticResource Hint} it never defined, crashing the app at launch.
+    """
+    print("\n[13] StaticResource style keys resolve")
+
+    views = os.path.join(ROOT, "QuizBuilder.App", "Views")
+    if not os.path.isdir(views):
+        print("  --   Views folder not present, skipping")
+        return
+
+    def keys_in(path):
+        try:
+            return set(re.findall(r'x:Key="([\w.]+)"', open(path, encoding="utf-8").read()))
+        except OSError:
+            return set()
+
+    def merged_sources(text, base_dir):
+        # Resolve <ResourceDictionary Source="..."/> paths referenced by the file,
+        # including WPF pack URIs in both the pack://application:,,, form and the
+        # "/AssemblyName;component/relative/path.xaml" form.
+        out = set()
+        for src in re.findall(r'<ResourceDictionary\b[^>]*\bSource="([^"]+)"', text):
+            s = src
+            s = re.sub(r"^pack://application:,,,/?", "", s)
+            # Strip a leading "/Assembly;component/" (or ";component/") segment.
+            s = re.sub(r"^/?[\w.]*;component/", "", s)
+            s = s.lstrip("/")
+            candidates = [
+                os.path.normpath(os.path.join(base_dir, src)) if not os.path.isabs(src) else src,
+                os.path.join(ROOT, "QuizBuilder.App", s),
+                os.path.join(ROOT, s),
+            ]
+            for p in candidates:
+                if os.path.exists(p):
+                    out.add(p)
+                    break
+        return out
+
+    for f in sorted(glob.glob(os.path.join(views, "**", "*.xaml"), recursive=True)):
+        if os.sep + "obj" + os.sep in f:
+            continue
+        rel = os.path.relpath(f, ROOT)
+        text = open(f, encoding="utf-8").read()
+
+        used = set(re.findall(r'Style="\{StaticResource\s+([\w.]+)\}"', text))
+        if not used:
+            continue
+
+        available = keys_in(f)
+        for src in merged_sources(text, os.path.dirname(f)):
+            available |= keys_in(src)
+
+        missing = used - available
+        if missing:
+            fail(f"{rel}: StaticResource style(s) not defined locally or in a merged dictionary: {sorted(missing)}")
+        else:
+            ok(f"{rel}: {len(used)} StaticResource style ref(s) resolve")
+
+
 def check_collating_assertions():
     """
     Assert.Contains/DoesNotContain(string, string) compare CULTURE-SENSITIVELY.
@@ -606,6 +673,7 @@ def main():
     check_xaml_classes()
     check_pack_uris()
     check_resource_keys()
+    check_static_resource_keys()
     check_attached_properties()
     check_markup_extensions()
     check_call_signatures()

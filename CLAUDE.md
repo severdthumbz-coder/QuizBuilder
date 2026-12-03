@@ -49,6 +49,12 @@ can't be run here; validate.py + review + the ports are the local safety net. CI
   hand-roll `Delete(target)` + `Move(temp, target)`: a crash between them destroys the
   very file the temp was protecting. `AtomicFile` renames the old aside and deletes it
   LAST, so the target is never absent.
+- **`{StaticResource X}` in a view must resolve to an `x:Key` in that same file or a
+  dictionary it merges.** `Hint`/`Heading`/`Card` are PER-VIEW local styles, not global —
+  each tab defines its own. `StaticResource` resolves at parse time and THROWS on a missing
+  key, so a view constructed at startup (the shell builds every tab) takes the whole app down
+  with no window and nothing logged. Compiles clean; no Core test builds a WPF view; CI
+  publishes but never RUNS the exe — only validate.py check [13] or a live launch catches it.
 - **Never size-check an untrusted zip entry by `entry.Length`** — it's the archive's
   self-declared size and can lie (zip bomb). Bound the bytes actually read with
   `AtomicFile.CopyBoundedAsync` (or the equivalent). Applies to `.qbx` and `.xlsx`.

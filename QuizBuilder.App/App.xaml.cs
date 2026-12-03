@@ -20,6 +20,20 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // A startup exception used to kill the app silently — no window, nothing
+        // in the event log — because there was no global handler. These write the
+        // full exception to crash.log beside the exe and show it, so a failure is
+        // never again a black box. Registered first, before any service is built.
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            LogCrash(args.ExceptionObject as Exception, "AppDomain.UnhandledException");
+
+        DispatcherUnhandledException += (_, args) =>
+        {
+            LogCrash(args.Exception, "DispatcherUnhandledException");
+            // Leave Handled=false: the app is in an unknown state, so still exit,
+            // but now with a log and a message the user can report.
+        };
+
         var services = new ServiceCollection();
 
         // Core: settings, document, .qbx, token protection, navigation.
@@ -167,6 +181,38 @@ public partial class App : Application
         // rather than the newest.
         Resources.MergedDictionaries.Clear();
         Resources.MergedDictionaries.Add(dictionary);
+    }
+
+    /// <summary>
+    /// Writes an unhandled exception to crash.log beside the exe and shows it.
+    /// Best-effort and self-contained: it must never throw from inside a crash
+    /// handler. System.IO is fully qualified per house style (the WPF markup
+    /// temp project drops the implicit using).
+    /// </summary>
+    private static void LogCrash(Exception? ex, string source)
+    {
+        try
+        {
+            var path = System.IO.Path.Combine(AppContext.BaseDirectory, "crash.log");
+            var text =
+                $"=== {DateTimeOffset.Now:u} ({source}) ==={Environment.NewLine}" +
+                (ex?.ToString() ?? "(no exception object)") +
+                Environment.NewLine + Environment.NewLine;
+
+            System.IO.File.AppendAllText(path, text);
+
+            MessageBox.Show(
+                "Quiz Builder hit an unexpected error while starting and has to close.\n\n" +
+                $"Details were saved to:\n{path}\n\n" +
+                (ex?.Message ?? "Unknown error"),
+                "Quiz Builder",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+        catch
+        {
+            // A crash handler that throws would hide the original error. Swallow.
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)

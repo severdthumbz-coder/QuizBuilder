@@ -8,6 +8,40 @@
         <conv:BoolToVisibilityConverter x:Key="BoolVis" />
         <conv:BoolToVisibilityConverter x:Key="BoolVisInv" Invert="True" />
         <conv:BytesToImageConverter x:Key="BytesToImage" />
+
+        <!--
+          These three styles are per-view local resources in every tab that uses
+          them (TakeView, PublishView, SettingsView each define their own). The
+          study-streak panel added in b54 references {StaticResource Hint}, but
+          ReviewView never defined it, so StaticResource resolution threw at
+          parse time and crashed the app at startup before any window showed.
+          Defined here, matching the sibling views verbatim. Card/Heading are
+          included for parity and future use.
+        -->
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{DynamicResource Radius.Md}" />
+            <Setter Property="Padding" Value="20" />
+            <Setter Property="Margin" Value="0,0,0,16" />
+        </Style>
+
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{DynamicResource Font.Family}" />
+            <Setter Property="FontSize" Value="{DynamicResource Font.Size.Subtitle}" />
+            <Setter Property="FontWeight" Value="{DynamicResource Font.Weight.Bold}" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{DynamicResource Font.Family}" />
+            <Setter Property="FontSize" Value="{DynamicResource Font.Size.Caption}" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
     </UserControl.Resources>
 
     <Grid Margin="24">
