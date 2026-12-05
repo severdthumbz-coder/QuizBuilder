@@ -66,6 +66,32 @@ public class AttemptHistoryServiceTests : IDisposable
     }
 
     [Fact]
+    public void AQuestionsExplanationSurvivesAReload()
+    {
+        // The Player's attempt-detail screen shows the explanation from the saved
+        // record (it never sees the live quiz), so the field must persist. A blank
+        // one must stay blank, not become "".
+        var quizId = Guid.NewGuid();
+        var attempt = Attempt(quizId);
+        attempt.Questions.Add(new AttemptQuestionRecord
+        {
+            Number = 1, Prompt = "Q1", Explanation = "Because the sky is blue.",
+        });
+        attempt.Questions.Add(new AttemptQuestionRecord
+        {
+            Number = 2, Prompt = "Q2", Explanation = null,
+        });
+        _history.Add(attempt);
+
+        var reopened = new AttemptHistoryService(_tempDir);
+        reopened.Load();
+        var record = reopened.ForQuiz(quizId).Single();
+
+        Assert.Equal("Because the sky is blue.", record.Questions[0].Explanation);
+        Assert.True(string.IsNullOrWhiteSpace(record.Questions[1].Explanation));
+    }
+
+    [Fact]
     public void ElapsedRoundTripsThroughSeconds()
     {
         // Stored as an int, not a TimeSpan: System.Text.Json's TimeSpan support

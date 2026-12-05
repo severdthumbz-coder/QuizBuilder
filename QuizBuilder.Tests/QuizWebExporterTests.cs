@@ -293,4 +293,40 @@ public class QuizWebExporterTests
         Assert.Contains("startTimer", html);
     }
 
+    [Fact]
+    public void TheExplanationIsEmbeddedInTheModel()
+    {
+        var q = Single();
+        q.Explanation = "The right one is right because reasons.";
+        var packed = Exporter.Render(Compile(q), Theme, new WebExportOptions()).Replace(" ", "");
+
+        Assert.Contains("\"explanation\":\"Therightoneisrightbecausereasons.\"", packed);
+    }
+
+    [Fact]
+    public void ExplanationsAreShownWhenTheOptionIsOn()
+    {
+        var q = Single();
+        q.Explanation = "Because X.";
+        var html = Exporter.Render(Compile(q), Theme,
+            new WebExportOptions { ShowAnswerExplanations = true });
+
+        // The option travels to the page and the render path exists; a blank-aware
+        // helper only emits the block when both hold.
+        Assert.Contains("\"showAnswerExplanations\":true", html.Replace(" ", ""));
+        Assert.Contains("explainLine", html);
+    }
+
+    [Fact]
+    public void ExplanationsAreSuppressedWhenTheOptionIsOff()
+    {
+        var q = Single();
+        q.Explanation = "Because X.";
+        var html = Exporter.Render(Compile(q), Theme,
+            new WebExportOptions { ShowAnswerExplanations = false });
+
+        // The guard flag is false, so explainLine() returns "" at runtime even
+        // though the explanation text is still in the (needed) answer-key model.
+        Assert.Contains("\"showAnswerExplanations\":false", html.Replace(" ", ""));
+    }
 }

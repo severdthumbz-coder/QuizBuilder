@@ -308,6 +308,19 @@ public class SequenceQuestionTests
     }
 
     [Fact]
+    public void ResultsCaptureTheAuthorsExplanationIntoTheRecord()
+    {
+        // AttemptRecordBuilder must copy the live question's explanation into the
+        // record, so a reopened attempt (and the read-only Player) can show it.
+        var q = Question(3);
+        q.Explanation = "Chronological order, earliest first.";
+
+        var record = RecordFor(q, Answer(0, 1, 2));
+
+        Assert.Equal("Chronological order, earliest first.", record.Explanation);
+    }
+
+    [Fact]
     public void ResultsForAnUntouchedSequenceShowNoGivenAnswer()
     {
         // No drag means an empty answer, which must render as nothing rather

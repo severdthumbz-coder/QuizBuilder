@@ -663,6 +663,48 @@ def check_deterministic_newlines():
         ok("no platform-dependent newlines in Core transforms")
 
 
+def check_editor_commit_trigger():
+    """
+    [14] Common editor text fields commit per keystroke, not on LostFocus.
+
+    The question editor template is rebuilt when the selected question changes.
+    A field bound with UpdateSourceTrigger=LostFocus loses its last edit if the
+    user types then clicks another question before focus leaves the box -- the
+    template tears down first and the pending value is never written back. This
+    bit Hint, and then Explanation (b60). Both must commit on PropertyChanged.
+
+    Scoped to the shared Hint/Explanation bindings in the common fields template,
+    which every question type reuses -- those are the fields a user edits and
+    then switches away from. (Numeric/essay fields that parse on commit may keep
+    LostFocus deliberately; they are not checked here.)
+    """
+    print("\n[14] Editor fields commit per keystroke")
+
+    rel = "QuizBuilder.App/Views/Questions/QuestionEditorTemplates.xaml"
+    path = os.path.join(ROOT, rel)
+    if not os.path.exists(path):
+        fail(f"{rel}: not found")
+        return
+
+    code = open(path, encoding="utf-8").read()
+    checked = 0
+    local_fail = False
+    for field in ("Hint", "Explanation"):
+        m = re.search(r"\{Binding\s+" + field + r"\b[^}]*\}", code)
+        if not m:
+            fail(f"{rel}: no binding found for {field}")
+            local_fail = True
+            continue
+        checked += 1
+        if "LostFocus" in m.group(0):
+            fail(f"{rel}: {field} binds UpdateSourceTrigger=LostFocus; use "
+                 f"PropertyChanged or the last edit is lost when switching questions")
+            local_fail = True
+
+    if checked and not local_fail:
+        ok(f"{checked} common editor field(s) commit on PropertyChanged")
+
+
 def main():
     print("=" * 60)
     print("  Quiz Builder pre-build validation")
@@ -681,6 +723,7 @@ def main():
     check_collating_assertions()
     check_datacontext_shadowing()
     check_deterministic_newlines()
+    check_editor_commit_trigger()
 
     print("\n" + "=" * 60)
     if failures:

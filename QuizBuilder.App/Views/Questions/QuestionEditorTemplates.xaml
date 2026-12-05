@@ -76,7 +76,10 @@
 
                 <StackPanel Grid.Column="1">
                     <TextBlock Text="Hint (optional)" Style="{StaticResource EditorLabel}" />
-                    <TextBox Text="{Binding Hint, UpdateSourceTrigger=LostFocus}"
+                    <!-- PropertyChanged, not LostFocus: switching questions can tear
+                         this template down before LostFocus commits, dropping the
+                         last edit. Commit per keystroke like Prompt does. -->
+                    <TextBox Text="{Binding Hint, UpdateSourceTrigger=PropertyChanged}"
                              Style="{StaticResource EditorTextBox}" />
                 </StackPanel>
             </Grid>
@@ -87,7 +90,11 @@
             <TextBlock Text="Answer explanation (optional)"
                        Style="{StaticResource EditorLabel}"
                        Margin="0,12,0,0" />
-            <TextBox Text="{Binding Explanation, UpdateSourceTrigger=LostFocus}"
+            <!-- PropertyChanged, not LostFocus: the editor template is rebuilt when
+                 the selected question changes, which can happen before a LostFocus
+                 commit, so a last edit typed then clicking another question was
+                 lost. Committing per keystroke (as Prompt does) fixes that. -->
+            <TextBox Text="{Binding Explanation, UpdateSourceTrigger=PropertyChanged}"
                      Style="{StaticResource EditorTextBox}"
                      AcceptsReturn="True"
                      TextWrapping="Wrap"

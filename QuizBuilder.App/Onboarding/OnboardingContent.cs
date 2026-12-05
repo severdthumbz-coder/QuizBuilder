@@ -32,19 +32,19 @@ public static class OnboardingContent
             TabIndex: Tab(NavDestination.QuizBuilder)),
 
         new("Set it up and style it",
-            "Settings controls grading, question selection and timing; Theme controls colours and type. You can turn these onboarding helpers off in Settings whenever you like.",
+            "Settings controls grading, question selection, timing, and whether answer explanations are shown when a quiz is finished; Theme controls colours and type. Each question can carry an optional explanation and a hint, and the Ω button above the editor inserts special characters like ® and ™. You can turn these onboarding helpers off in Settings whenever you like.",
             TabIndex: Tab(NavDestination.Settings)),
 
         new("Check it, then take it",
-            "Preview shows the quiz as students will see it, and Take lets you sit it yourself and review past results before you share it.",
+            "Preview shows the quiz as students will see it, and Take lets you sit it yourself and review past results. The Take tab also shows per-quiz statistics and lets you practise just the questions you got wrong last time.",
             TabIndex: Tab(NavDestination.Preview)),
 
         new("Study tools",
-            "Author front/back Study Cards, flip through them as Flash Cards, and use Review for spaced-repetition practice that brings cards back just as you're about to forget them.",
+            "Author front/back Study Cards, flip through them as Flash Cards, and use Review for spaced-repetition practice that brings cards back just as you're about to forget them — with a study-streak calendar that tracks the days you review.",
             TabIndex: Tab(NavDestination.StudyCards)),
 
         new("Reuse and share",
-            "The Question Bank keeps questions you can reuse across quizzes; Publish exports to Word, Excel, HTML or an interactive web page; GitHub publishes a shareable link.",
+            "The Question Bank keeps questions you can reuse across quizzes; Publish exports to Word, Excel, HTML or an interactive web page; GitHub publishes a shareable link. You can also download a CSV/Excel template to build a quiz in a spreadsheet and import it back.",
             TabIndex: Tab(NavDestination.QuestionBank)),
 
         new("You're all set ✓",

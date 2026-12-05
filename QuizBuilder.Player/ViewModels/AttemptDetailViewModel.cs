@@ -23,6 +23,13 @@ public sealed class AttemptQuestionRow
         CorrectAnswer = record.CorrectAnswer;
         HasCorrectAnswer = !string.IsNullOrWhiteSpace(record.CorrectAnswer);
 
+        // The author's answer explanation, captured at attempt time. Shown here
+        // whenever one was written (same blank-aware rule as CorrectAnswer): this
+        // is a review of a finished sitting, so the explanation is always welcome;
+        // a question the author left blank shows nothing.
+        Explanation = record.Explanation ?? string.Empty;
+        HasExplanation = !string.IsNullOrWhiteSpace(record.Explanation);
+
         Points = $"{AttemptRecordBuilder.FormatPoints(record.Scored)} / " +
                  $"{AttemptRecordBuilder.FormatPoints(record.Possible)}";
 
@@ -55,6 +62,8 @@ public sealed class AttemptQuestionRow
     public string GivenAnswer { get; }
     public string CorrectAnswer { get; }
     public bool HasCorrectAnswer { get; }
+    public string Explanation { get; }
+    public bool HasExplanation { get; }
     public string Points { get; }
     public string Status { get; }
     public bool IsCorrect { get; }

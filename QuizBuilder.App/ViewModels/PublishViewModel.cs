@@ -214,6 +214,7 @@ public sealed class PublishViewModel : ViewModelBase
                 PassPercentage = _settings.Current.Quiz.PassPercentage,
                 PassOnQuestionCount = _settings.Current.Quiz.PassMarkBasis == PassMarkBasis.QuestionCount,
                 TimeLimitMinutes = _settings.Current.Quiz.TimeLimitMinutes,
+                ShowAnswerExplanations = _settings.Current.Quiz.ShowAnswerExplanations,
             });
 
             await File.WriteAllTextAsync(path, html);

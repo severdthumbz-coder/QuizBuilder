@@ -44,6 +44,15 @@ public sealed class AttemptQuestionRecord
     /// <summary>What would have been right. Empty for an essay.</summary>
     public string CorrectAnswer { get; set; } = string.Empty;
 
+    /// <summary>
+    /// The author's answer explanation, captured at attempt time so a past
+    /// sitting shows the same explanation even if the quiz is edited later (and
+    /// so the read-only Player, which only has the record, can show it at all).
+    /// Null/blank when the author wrote none; nullable with no default, never
+    /// required, for the same file-format reason as every other field here.
+    /// </summary>
+    public string? Explanation { get; set; }
+
     public double Scored { get; set; }
     public double Possible { get; set; }
 

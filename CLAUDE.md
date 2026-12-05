@@ -19,7 +19,7 @@ number, and per-build detail. This file is the durable discipline; HANDOFF is hi
 1. Risk-bearing logic: prove it in `tools/port/<name>.py` FIRST, then translate to C#.
    Keep port and C# in step.
 2. Write/adjust xUnit tests in Core.
-3. `python3 -I tools/validate.py` — advisory, must pass all 13 checks.
+3. `python3 -I tools/validate.py` — advisory, must pass all 14 checks.
 4. Bump `build` in `version.json`; add a `VersionEntry` to `HelpViewModel.cs` (newest
    first, **real date** — check the actual date, don't guess); update `HANDOFF.md`.
 5. Package a zip ONE folder above the repo (never inside it — `*.zip` is gitignored).
@@ -64,6 +64,17 @@ can't be run here; validate.py + review + the ports are the local safety net. CI
   key, so a view constructed at startup (the shell builds every tab) takes the whole app down
   with no window and nothing logged. Compiles clean; no Core test builds a WPF view; CI
   publishes but never RUNS the exe — only validate.py check [13] or a live launch catches it.
+- **Editor text fields a user types then navigates away from must commit per keystroke**
+  (`UpdateSourceTrigger=PropertyChanged`), NOT `LostFocus`. The question-editor template is
+  rebuilt when the selected question changes, which can happen before LostFocus fires — so the
+  last edit is silently lost. Bit Hint, then Explanation. Enforced by validate.py check [14]
+  for the shared Hint/Explanation bindings. (Numeric/essay fields that parse-on-commit may keep
+  LostFocus deliberately — they're not in the common template and not checked.)
+- **A persisted feature must reach the surface that reads the saved copy, not just the live one.**
+  Explanations showed live on desktop but weren't in `AttemptQuestionRecord`, so the Player (which
+  only has the record) and reopened attempts couldn't show them. Capturing into the record in
+  `AttemptRecordBuilder` is what unlocked Player + web export. When adding author content, ask: does
+  every take/review surface that reads from storage (not the live doc) get it?
 - **Never size-check an untrusted zip entry by `entry.Length`** — it's the archive's
   self-declared size and can lie (zip bomb). Bound the bytes actually read with
   `AtomicFile.CopyBoundedAsync` (or the equivalent). Applies to `.qbx` and `.xlsx`.

@@ -122,6 +122,12 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 61, "2026-12-05", new[]
+        {
+            "Fixed: text typed into a question's \"Answer explanation\" could disappear if you clicked another question before clicking away from the box first. It now saves as you type, like the question text does. (The same fix already covered Hint.)",
+            "Answer explanations now travel with the quiz everywhere a quiz is taken and reviewed. They're saved into each completed attempt, so reopening a past result on the Android player shows the explanation under each question. And the exported self-grading web page now shows explanations on its results screen too, honouring the same Settings toggle.",
+            "Guided tour refreshed to mention the newer features (answer explanations, special characters, wrong-answer practice, per-quiz statistics, study streaks, and the spreadsheet import template).",
+        }),
         new VersionEntry("0.26.0", 60, "2026-12-05", new[]
         {
             "Answer explanations. Each question now has an optional \"Answer explanation\" field in the Quiz Builder (next to Hint), where you can say why the answer is correct. When the taker finishes the quiz, the explanation is shown under that question. Questions you leave blank show nothing, so you only need to add explanations where they help — and types where an explanation doesn't fit (like Essay) can just be left empty.",

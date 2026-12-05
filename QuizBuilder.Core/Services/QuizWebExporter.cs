@@ -40,6 +40,7 @@ public sealed class QuizWebExporter : IQuizWebExporter
             passPercentage = options.PassPercentage,
             passOnQuestionCount = options.PassOnQuestionCount,
             timeLimitMinutes = options.TimeLimitMinutes,
+            showAnswerExplanations = options.ShowAnswerExplanations,
         }, Json);
 
         var sb = new StringBuilder();
@@ -118,6 +119,7 @@ public sealed class QuizWebExporter : IQuizWebExporter
                         type = "single",
                         points = q.Points,
                         prompt = q.Prompt,
+                        explanation = q.Explanation,
                         choices = mc.Choices.Select(c => new { text = c.Text, correct = c.IsCorrect }).ToArray(),
                     });
                     break;
@@ -129,6 +131,7 @@ public sealed class QuizWebExporter : IQuizWebExporter
                         type = "multiple",
                         points = q.Points,
                         prompt = q.Prompt,
+                        explanation = q.Explanation,
                         partial = mm.AllowPartialCredit,
                         choices = mm.Choices.Select(c => new { text = c.Text, correct = c.IsCorrect }).ToArray(),
                     });
@@ -141,6 +144,7 @@ public sealed class QuizWebExporter : IQuizWebExporter
                         type = "truefalse",
                         points = q.Points,
                         prompt = q.Prompt,
+                        explanation = q.Explanation,
                         correct = tf.CorrectAnswer,
                     });
                     break;
@@ -152,6 +156,7 @@ public sealed class QuizWebExporter : IQuizWebExporter
                         type = "short",
                         points = q.Points,
                         prompt = q.Prompt,
+                        explanation = q.Explanation,
                         accepted = sa.AcceptedAnswers.ToArray(),
                         caseSensitive = sa.CaseSensitive,
                     });
@@ -165,6 +170,7 @@ public sealed class QuizWebExporter : IQuizWebExporter
                         type = "dropdown",
                         points = q.Points,
                         prompt = q.Prompt,
+                        explanation = q.Explanation,
                         choices = dd.Choices.Select(c => new { text = c.Text, correct = c.IsCorrect }).ToArray(),
                     });
                     break;
@@ -176,6 +182,7 @@ public sealed class QuizWebExporter : IQuizWebExporter
                         type = "numeric",
                         points = q.Points,
                         prompt = q.Prompt,
+                        explanation = q.Explanation,
                         target = nq.Target,
                         tolerance = nq.Tolerance,
                         unit = nq.Unit ?? string.Empty,
@@ -189,6 +196,7 @@ public sealed class QuizWebExporter : IQuizWebExporter
                         type = "blanks",
                         points = q.Points,
                         prompt = q.Prompt,
+                        explanation = q.Explanation,
                         caseSensitive = fb.CaseSensitive,
 
                         // Ordinal order, so index i in the browser matches index i
@@ -207,6 +215,7 @@ public sealed class QuizWebExporter : IQuizWebExporter
                         type = "matching",
                         points = q.Points,
                         prompt = q.Prompt,
+                        explanation = q.Explanation,
                         pairs = mq.Pairs.Select(p => new { left = p.Left, right = p.Right }).ToArray(),
 
                         // The shuffled right-hand column the taker chooses from,
@@ -231,6 +240,7 @@ public sealed class QuizWebExporter : IQuizWebExporter
                         type = "sequence",
                         points = q.Points,
                         prompt = q.Prompt,
+                        explanation = q.Explanation,
                         count = sq.Items.Count,
                         items = presentation
                             .Where(i => i >= 0 && i < sq.Items.Count)
@@ -246,6 +256,7 @@ public sealed class QuizWebExporter : IQuizWebExporter
                         type = "essay",
                         points = q.Points,
                         prompt = q.Prompt,
+                        explanation = q.Explanation,
                     });
                     break;
             }
@@ -497,6 +508,8 @@ public sealed class QuizWebExporter : IQuizWebExporter
             .wrong { border-left: 3px solid var(--bad); padding-left: 12px; margin: 12px 0; }
             .review { border-left: 3px solid var(--border); padding-left: 12px; margin: 12px 0; }
             .wrong .label, .review .label { font-weight: 700; }
+            .explanation { color: var(--text-2); font-size: 0.95rem; margin-top: 4px; }
+            .explanation .label { font-weight: 700; }
             """;
     }
 
@@ -758,19 +771,30 @@ public sealed class QuizWebExporter : IQuizWebExporter
             html += `<div class="review-line">${r.reviewCount} ${pl} (${fmt(r.reviewPoints)} points) need your review.</div>`;
           }
 
+          // The author's explanation, when the setting is on and one was written.
+          // Shared by the wrong-answer and review blocks below.
+          function explainLine(q) {
+            if (!OPTS.showAnswerExplanations) return "";
+            const e = q.explanation;
+            if (!e || !String(e).trim()) return "";
+            return `<div class="explanation"><span class="label">Explanation:</span> ${esc(e)}</div>`;
+          }
+
           const wrong = r.results.filter(x => !x.needsReview && x.possible > 0 && (x.scored / x.possible) < 0.5);
           if (wrong.length) {
             html += `<h2>Questions you got wrong</h2>`;
             for (const x of wrong)
               html += `<div class="wrong"><div><span class="label">${x.q.n}.</span> ${esc(x.q.prompt)}</div>`
-                    + `<div class="detail">Answer: ${esc(describeCorrect(x.q))}</div></div>`;
+                    + `<div class="detail">Answer: ${esc(describeCorrect(x.q))}</div>`
+                    + explainLine(x.q) + `</div>`;
           }
 
           const review = r.results.filter(x => x.needsReview);
           if (review.length) {
             html += `<h2>Needs your review</h2>`;
             for (const x of review)
-              html += `<div class="review"><span class="label">${x.q.n}.</span> ${esc(x.q.prompt)}</div>`;
+              html += `<div class="review"><span class="label">${x.q.n}.</span> ${esc(x.q.prompt)}`
+                    + explainLine(x.q) + `</div>`;
           }
 
           el.innerHTML = html;

@@ -171,6 +171,30 @@ public abstract class QuestionEditorViewModel : ViewModelBase
     public bool HasHint => !string.IsNullOrWhiteSpace(Model.Hint);
 
     /// <summary>
+    /// The author's optional answer explanation, shown to the taker after the quiz
+    /// is completed. Mirrors <see cref="Hint"/>: empty normalises to null so the
+    /// JSON stays clean. NOTE: this property MUST exist for the editor's
+    /// "Answer explanation" TextBox to bind to — without it the binding silently
+    /// fails and typed text is discarded on question switch (the b60 bug).
+    /// </summary>
+    public string? Explanation
+    {
+        get => Model.Explanation;
+        set
+        {
+            var normalised = string.IsNullOrWhiteSpace(value) ? null : value;
+            if (Model.Explanation == normalised) return;
+
+            Model.Explanation = normalised;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasExplanation));
+            MarkChanged();
+        }
+    }
+
+    public bool HasExplanation => !string.IsNullOrWhiteSpace(Model.Explanation);
+
+    /// <summary>
     /// Problems with this question, shown inline. Empty means valid. This is
     /// advisory, never blocking: someone mid-thought should not be stopped from
     /// switching questions because a prompt is half-typed.

@@ -49,4 +49,11 @@ public sealed class WebExportOptions
 
     /// <summary>Resolves an image path to a data: URI for the single-file page, or null.</summary>
     public Func<string?, string?>? ImageDataUriResolver { get; set; }
+
+    /// <summary>
+    /// Whether to show the author's answer explanations on the results screen once
+    /// the quiz is submitted. Comes from the quiz settings, so the exported page
+    /// behaves the same as the app. A question with no explanation shows nothing.
+    /// </summary>
+    public bool ShowAnswerExplanations { get; set; } = true;
 }

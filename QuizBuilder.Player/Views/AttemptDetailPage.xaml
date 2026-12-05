@@ -87,6 +87,22 @@
                                     <Label Text="Correct answer:" Style="{StaticResource Muted}" FontSize="13" />
                                     <Label Text="{Binding CorrectAnswer}" Style="{StaticResource Body}" FontSize="13" />
                                 </HorizontalStackLayout>
+
+                                <!-- Author's answer explanation, captured at attempt
+                                     time. Shown only when one was written; can run
+                                     long, so it's a wrapping block rather than an
+                                     inline row. -->
+                                <Border IsVisible="{Binding HasExplanation}"
+                                        Padding="10,8" Margin="0,4,0,0"
+                                        StrokeThickness="0"
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceVariantLight}, Dark={StaticResource SurfaceVariantDark}}">
+                                    <VerticalStackLayout Spacing="3">
+                                        <Label Text="Explanation" Style="{StaticResource Muted}"
+                                               FontAttributes="Bold" FontSize="12" />
+                                        <Label Text="{Binding Explanation}" Style="{StaticResource Body}"
+                                               FontSize="13" />
+                                    </VerticalStackLayout>
+                                </Border>
                             </VerticalStackLayout>
                         </Border>
                     </DataTemplate>

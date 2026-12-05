@@ -57,6 +57,9 @@ public static class AttemptRecordBuilder
         Prompt = result.Question.Question.Prompt,
         GivenAnswer = DescribeGiven(result.Question.Question, result.Answer),
         CorrectAnswer = DescribeCorrect(result.Question.Question),
+        // Captured at attempt time so a reopened sitting (and the Player) can show
+        // it; blank-aware display gates whether anything renders.
+        Explanation = result.Question.Question.Explanation,
         Scored = result.Scored,
         Possible = result.Possible,
         IsCorrect = result.IsCorrect,

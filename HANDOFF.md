@@ -1,10 +1,47 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 60 (stage `quizbuilder-answer-explanations`)
-**Deliverable:** `QuizBuilder v0.26.0.60.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b60 ships answer explanations (J-requested). The code already existed in the working
-tree but had NEVER been packaged — b58 and b59 both went out without it. This is the first build that
-actually carries it. Everything below in b59/b58 is also in this build.**
+**Last shipped:** v0.26.0 build 61 (stage `quizbuilder-explanations-reach`)
+**Deliverable:** `QuizBuilder v0.26.0.61.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b61 fixes the explanation-entry bug J reported and makes explanations reach every
+take/review surface (past attempts, Android player, exported web quiz). Builds on b60's feature.**
+
+1. **BUG FIX — explanation text lost on question switch.** b60 shipped the editor field with
+   `UpdateSourceTrigger=LostFocus`; switching questions tears the template down before LostFocus
+   fires, dropping the last edit. Now `PropertyChanged` (commits per keystroke), matching Prompt/Hint.
+   `QuestionEditorTemplates.xaml` line ~97. **New validate.py check [14]** pins Hint+Explanation to
+   PropertyChanged so this can't regress (verified: it fails on the b60 binding, passes on the fix).
+2. **Explanations persisted into the attempt record.** `AttemptQuestionRecord.Explanation` (new,
+   nullable, no default — file-format safe); `AttemptRecordBuilder.ToRecord` copies
+   `result.Question.Question.Explanation`. This is the prerequisite that was missing: the Player's
+   detail screen reads the RECORD, not the live quiz.
+3. **Android player shows it.** `AttemptDetailViewModel.AttemptQuestionRow` exposes
+   `Explanation`/`HasExplanation`; `AttemptDetailPage.xaml` renders a SurfaceVariant block per
+   question when one was captured. Shown whenever present (a review of a finished sitting), blank-aware.
+4. **Exported web quiz shows it.** `WebExportOptions.ShowAnswerExplanations` (from quiz settings);
+   `QuizWebExporter` emits `explanation` per question + the option into OPTS, and the results JS
+   `explainLine(q)` renders it on wrong-answer and review entries, gated on the flag + non-blank.
+   `PublishViewModel` passes `Quiz.ShowAnswerExplanations`.
+5. **Guided tour refreshed** (`OnboardingContent.cs`): the Settings/Preview/Study/Reuse steps now
+   name explanations, special characters, wrong-answer practice, per-quiz stats, streaks, import template.
+   Still 7 steps.
+
+**Desktop note:** the desktop Take tab's history is summary-rows only (no per-question drill-down),
+so there's no desktop attempt-detail surface to add explanations to; desktop already shows them LIVE
+during a sitting (`TakeQuizWindow`). Persisting the field is what unlocks the Player + web.
+
+Tests (b61): `AttemptHistoryServiceTests.AQuestionsExplanationSurvivesAReload`;
+`SequenceQuestionTests.ResultsCaptureTheAuthorsExplanationIntoTheRecord`; three `QuizWebExporterTests`
+(model emit + on/off). Port `tools/port/explanation_gating_port.py` unchanged (still valid).
+
+validate.py: ALL **14** PASS.
+
+**[LESSON] a trigger choice IS a data-safety decision in a template that's rebuilt on selection.**
+LostFocus + template teardown = silent data loss; editor text fields a user edits then navigates away
+from must commit per keystroke. Now enforced by check [14].
+
+---
+
+### Earlier status (b60): answer explanations (J-requested). The code already existed in the working tree but had NEVER been packaged — b58 and b59 both went out without it. b60 was the first build that actually carried it.
 
 **Answer explanations — what's where (all already wired; b60 is the ship + tests):**
 - `Core/Models/Question.cs`: `string? Explanation` on the base `Question` (so ALL types have it),
