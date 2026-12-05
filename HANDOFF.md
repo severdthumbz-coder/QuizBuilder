@@ -1,8 +1,34 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 58 (stage `quizbuilder-special-chars`)
-**Deliverable:** `QuizBuilder v0.26.0.58.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b58 adds special-character support (palette + auto-replace + font fallback) and a Settings section to manage it. Plus build.bat/.gitignore now send the zip to `..\..\archives` so it never gets git-added.**
+**Last shipped:** v0.26.0 build 59 (stage `quizbuilder-special-chars`)
+**Deliverable:** `QuizBuilder v0.26.0.59.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b59 is two small follow-ups to b58 (J-requested). No Core changes.**
+
+1. **Selected-section count pill now readable.** In `QuizBuilderView.xaml` the section
+   count `Border`+`TextBlock` were a fixed `Brush.SelectedOverlay` fill with `Brush.TextSecondary`
+   digits — both sink into the primary-filled selected row, so the number vanished. Each now has an
+   inline `Style` with a `DataTrigger` on the ancestor `ListBoxItem.IsSelected`: selected → pill
+   fill `Brush.OnPrimary`, digits `Brush.Primary` (inverse-of-the-inverse, legible on navy);
+   unselected → the original overlay/secondary. Bound to `IsSelected` (not `Selector.IsSelectionActive`)
+   so it holds whether or not the list is the focused pane.
+2. **"Reset to default symbols" button** (Settings → Special characters). New
+   `SettingsViewModel.ResetSpecialCharactersCommand` clears all four `EditorSettings` delta lists
+   (`CustomSymbols`, `RemovedDefaultSymbols`, `CustomAutoReplace`, `DisabledDefaultShortcuts`), so
+   `EffectiveSymbols()`/`EffectiveAutoReplace()` fall back to the pristine `EditorDefaults` — including
+   defaults added in later builds. Deliberately leaves `AutoReplaceEnabled` as the user set it.
+
+**Charmap-paste answer (for the record):** yes — the "Add symbol" box is a plain `TextBox` (no paste
+filter, not read-only); `AddSymbol()` takes the pasted string (`.Trim()` only strips surrounding
+whitespace) and stores it verbatim. If Charmap hands over a look-alike code point, that exact code point
+is stored and still renders thanks to b58's font fallback — but the DEFAULTS palette uses canonical code
+points, so inserting from the palette is always the "right" character.
+
+validate.py: ALL 13 PASS. No Core/test changes (b58's `EditorSymbolsTests` still cover the delta model;
+reset is just `.Clear()` on those same lists).
+
+---
+
+### Earlier status (b58): special-character support (palette + auto-replace + font fallback) and a Settings section to manage it. Plus build.bat/.gitignore now send the zip to `..\..\archives` so it never gets git-added.
 
 Two problems, both fixed:
 1. **"Weird symbol from Charmap" / wrong glyph** = root cause was the themed font lacking the

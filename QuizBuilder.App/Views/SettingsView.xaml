@@ -683,6 +683,20 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+
+                    <!-- Restore the built-in symbols and shortcuts. Useful if a
+                         default was removed by accident. -->
+                    <Button Content="Reset to default symbols"
+                            Command="{Binding ResetSpecialCharactersCommand}"
+                            HorizontalAlignment="Left"
+                            Margin="0,16,0,0" Padding="12,5" Cursor="Hand"
+                            FontFamily="{DynamicResource Font.Family}"
+                            FontSize="{DynamicResource Font.Size.Body}"
+                            ToolTip="Restores the built-in palette symbols and shortcuts. Your own added symbols and shortcuts are removed, and any built-in ones you deleted come back. The &quot;Replace shortcuts as I type&quot; setting is left as-is." />
+                    <TextBlock Text="Brings back all the built-in symbols and shortcuts and removes your custom ones. Use this if you removed a default by accident."
+                               Style="{StaticResource Hint}"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,0" />
                 </StackPanel>
             </Border>
 

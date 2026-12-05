@@ -118,6 +118,7 @@ public sealed class SettingsViewModel : ViewModelBase
 
         AddSymbolCommand = new RelayCommand(AddSymbol, () => CanAddSymbol);
         AddPairCommand = new RelayCommand(AddPair, () => CanAddPair);
+        ResetSpecialCharactersCommand = new RelayCommand(ResetSpecialCharacters);
         RefreshEditorLists();
 
         ResetDefaultsCommand = new RelayCommand(ResetDefaults);
@@ -991,6 +992,27 @@ public sealed class SettingsViewModel : ViewModelBase
         {
             Editor.DisabledDefaultShortcuts.Add(shortcut);
         }
+
+        Save();
+        RefreshEditorLists();
+    }
+
+    /// <summary>
+    /// Restores the built-in palette and auto-replace shortcuts, undoing every
+    /// customisation. Because settings store only deltas against
+    /// <see cref="EditorDefaults"/>, clearing the four delta lists is all it takes
+    /// for <c>EffectiveSymbols()</c>/<c>EffectiveAutoReplace()</c> to return the
+    /// pristine defaults — including any defaults added in a later build. The
+    /// master auto-replace toggle is left as the user set it.
+    /// </summary>
+    public RelayCommand ResetSpecialCharactersCommand { get; private set; } = null!;
+
+    private void ResetSpecialCharacters()
+    {
+        Editor.CustomSymbols.Clear();
+        Editor.RemovedDefaultSymbols.Clear();
+        Editor.CustomAutoReplace.Clear();
+        Editor.DisabledDefaultShortcuts.Clear();
 
         Save();
         RefreshEditorLists();

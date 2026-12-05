@@ -122,6 +122,11 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 59, "2026-12-05", new[]
+        {
+            "The question-count badge on a selected section is now readable. When a section is selected its row inverts to the theme's primary colour; the count pill now inverts with it (light pill, primary-colour number) instead of disappearing into the dark row.",
+            "Added a \"Reset to default symbols\" button in Settings → Special characters. It restores the built-in palette and shortcuts and clears your custom ones — handy if you removed a default by accident. (Your added symbols stay unless you reset; the reset only affects symbols, not the auto-replace on/off setting.)",
+        }),
         new VersionEntry("0.26.0", 58, "2026-12-05", new[]
         {
             "Special characters are now easy to add while writing a quiz. Symbols like ®, ™ and © are inserted as the real character at their correct code point, so they no longer turn into the wrong glyph when copied in from Charmap, and they display properly even in a theme whose font doesn't include them.",

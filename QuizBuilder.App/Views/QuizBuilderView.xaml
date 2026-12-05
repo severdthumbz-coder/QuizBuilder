@@ -418,14 +418,40 @@
                                 <TextBlock Grid.Column="2" Text="&#xE70F;"
                                            Style="{StaticResource EditPencil}"
                                            FontSize="10" />
+                                <!-- Count pill. On a selected (primary-filled) row
+                                     both the default overlay fill and the secondary
+                                     text colour sink into the dark row, so the number
+                                     vanishes. When the ancestor ListBoxItem is
+                                     selected the pill inverts to an on-primary fill
+                                     with primary-colour digits, keeping it legible on
+                                     the navy row. -->
                                 <Border Grid.Column="3"
-                                        Background="{DynamicResource Brush.SelectedOverlay}"
                                         CornerRadius="{DynamicResource Radius.Pill}"
                                         Padding="6,1" Margin="6,0,0,0">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{DynamicResource Brush.SelectedOverlay}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource Brush.OnPrimary}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
                                     <TextBlock Text="{Binding QuestionCount}"
                                                FontFamily="{DynamicResource Font.Family}"
-                                               FontSize="{DynamicResource Font.Size.Caption}"
-                                               Foreground="{DynamicResource Brush.TextSecondary}" />
+                                               FontSize="{DynamicResource Font.Size.Caption}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Primary}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </Border>
                             </Grid>
                         </DataTemplate>
