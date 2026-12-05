@@ -116,6 +116,11 @@ public partial class App : Application
         var settings = _services.GetRequiredService<ISettingsService>();
         settings.Load();
 
+        // Editor auto-replace / symbol palette read the live editor settings
+        // through this static hook (an attached property set in XAML can't take a
+        // constructor dependency). Set after Load so the first field is assisted.
+        Controls.EditorTextAssist.SettingsProvider = () => settings.Current.Editor;
+
         // Attempt history, same portable rule: a file beside the exe. Loaded
         // here so the Take tab can show a quiz's history the moment it opens
         // rather than hitting the disk on first paint.

@@ -122,6 +122,12 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 58, "2026-12-05", new[]
+        {
+            "Special characters are now easy to add while writing a quiz. Symbols like ®, ™ and © are inserted as the real character at their correct code point, so they no longer turn into the wrong glyph when copied in from Charmap, and they display properly even in a theme whose font doesn't include them.",
+            "Type a shortcut and it becomes the symbol automatically: (R)→®, (C)→©, (TM)→™, -->→→, ...→…, and more. There's also an \"Insert symbol\" palette (the Ω button above the editor) for everything else.",
+            "A new Special characters section in Settings lets you turn auto-replace on or off, add your own symbols to the palette, remove ones you don't use, and define your own shortcut → symbol pairs. Your changes are stored as additions and removals on top of the built-in defaults, so new defaults still reach you and older settings files keep working.",
+        }),
         new VersionEntry("0.26.0", 57, "2026-12-05", new[]
         {
             "Quiz Builder tab polish: the selected section and selected question are now highlighted in the theme's primary colour with inverse text, so the current row is obvious at a glance. When the list isn't the active pane the same highlight stays but dims, so you can still tell what's selected without it competing for attention.",

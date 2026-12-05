@@ -105,11 +105,136 @@ public sealed class AppSettings
     /// reaches the network.</summary>
     public AiReviewSettings AiReview { get; set; } = new();
 
+    /// <summary>Editor conveniences: the special-symbol palette and the
+    /// type-shortcut auto-replace list.</summary>
+    public EditorSettings Editor { get; set; } = new();
+
     /// <summary>
     /// Escape hatch for per-tab settings added later without touching this
     /// class. Keys should be namespaced, e.g. "preview.zoomLevel".
     /// </summary>
     public Dictionary<string, string> Extra { get; set; } = new();
+}
+
+/// <summary>
+/// Settings for inserting special characters (®, ™, ©, —, …) while authoring.
+///
+/// Two linked conveniences share one place to live:
+///   - <see cref="PaletteSymbols"/>: the symbols shown in the "insert symbol"
+///     palette, click to insert at the caret.
+///   - <see cref="AutoReplacePairs"/>: shortcut -> symbol substitutions applied
+///     as you type, e.g. "(R)" -> "®".
+///
+/// Both start from a curated default set (see <see cref="EditorDefaults"/>) and
+/// the user can add their own. We store ONLY the user's additions/removals as a
+/// delta against the defaults, so a later change to the defaults still reaches
+/// existing users, and a legacy settings.json with no Editor block simply gets
+/// the current defaults. All fields are optional with defaults, per the
+/// file-format rule (a new required field would break older settings.json).
+///
+/// Why this exists at all: a symbol pasted from Windows Character Map is often a
+/// look-alike codepoint the themed font has no glyph for, so it renders as a
+/// tofu box. Inserting from a curated list guarantees the canonical codepoint
+/// (® = U+00AE, ™ = U+2122, © = U+00A9), and the app's font fallback covers the
+/// rest.
+/// </summary>
+public sealed class EditorSettings
+{
+    /// <summary>User-added palette symbols, appended after the defaults.</summary>
+    public List<string> CustomSymbols { get; set; } = new();
+
+    /// <summary>Default palette symbols the user has removed (by the symbol
+    /// string), so a removal sticks without hard-coding the whole list here.</summary>
+    public List<string> RemovedDefaultSymbols { get; set; } = new();
+
+    /// <summary>User-added or user-overridden auto-replace pairs
+    /// (shortcut -> symbol). A key equal to a default shortcut overrides it.</summary>
+    public Dictionary<string, string> CustomAutoReplace { get; set; } = new();
+
+    /// <summary>Default auto-replace shortcuts the user has disabled.</summary>
+    public List<string> DisabledDefaultShortcuts { get; set; } = new();
+
+    /// <summary>Master switch for type-as-you-go auto-replace. On by default.</summary>
+    public bool AutoReplaceEnabled { get; set; } = true;
+
+    /// <summary>The palette, defaults + custom, with removed defaults taken out.
+    /// Order: surviving defaults first, then custom, de-duplicated.</summary>
+    public IReadOnlyList<string> EffectiveSymbols()
+    {
+        var removed = new HashSet<string>(RemovedDefaultSymbols);
+        var result = new List<string>();
+        var seen = new HashSet<string>();
+
+        foreach (var s in EditorDefaults.Symbols)
+            if (!removed.Contains(s) && seen.Add(s))
+                result.Add(s);
+
+        foreach (var s in CustomSymbols)
+            if (!string.IsNullOrEmpty(s) && seen.Add(s))
+                result.Add(s);
+
+        return result;
+    }
+
+    /// <summary>The active shortcut -> symbol map: defaults (minus disabled)
+    /// merged with the custom pairs, custom winning on a shared key.</summary>
+    public IReadOnlyDictionary<string, string> EffectiveAutoReplace()
+    {
+        var disabled = new HashSet<string>(DisabledDefaultShortcuts);
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var (shortcut, symbol) in EditorDefaults.AutoReplace)
+            if (!disabled.Contains(shortcut))
+                map[shortcut] = symbol;
+
+        foreach (var (shortcut, symbol) in CustomAutoReplace)
+            if (!string.IsNullOrEmpty(shortcut))
+                map[shortcut] = symbol;
+
+        return map;
+    }
+}
+
+/// <summary>
+/// The built-in defaults for <see cref="EditorSettings"/>. Kept in Core so both
+/// the palette and the auto-replace service read one source of truth, and a
+/// future addition reaches existing users (settings store only the delta).
+/// </summary>
+public static class EditorDefaults
+{
+    /// <summary>The curated palette, canonical codepoints only. Grouped loosely:
+    /// legal/marks, typography, math, currency, fractions/superscripts.</summary>
+    public static IReadOnlyList<string> Symbols { get; } = new[]
+    {
+        // Legal / marks
+        "®", "™", "©", "℠", "℗",   // ® ™ © ℠ ℗
+        // Typography
+        "—", "–", "…", "•", "·",   // — – … • ·
+        "“", "”", "‘", "’", "§",   // “ ” ‘ ’ §
+        // Math / science
+        "°", "±", "×", "÷", "−",   // ° ± × ÷ −
+        "≠", "≤", "≥", "≈", "√",   // ≠ ≤ ≥ ≈ √
+        "²", "³", "→",                        // ² ³ →
+        // Currency
+        "€", "£", "¥", "¢",             // € £ ¥ ¢
+        // Fractions
+        "¼", "½", "¾",                        // ¼ ½ ¾
+    };
+
+    /// <summary>Default type-as-you-go shortcuts. Case-sensitive, longest match
+    /// wins (proven in tools/port/auto_replace_port.py).</summary>
+    public static IReadOnlyList<KeyValuePair<string, string>> AutoReplace { get; } = new[]
+    {
+        new KeyValuePair<string, string>("(R)", "®"),    // ®
+        new KeyValuePair<string, string>("(C)", "©"),    // ©
+        new KeyValuePair<string, string>("(TM)", "™"),   // ™
+        new KeyValuePair<string, string>("(SM)", "℠"),   // ℠
+        new KeyValuePair<string, string>("-->", "→"),    // →
+        new KeyValuePair<string, string>("...", "…"),    // …
+        new KeyValuePair<string, string>("+-", "±"),     // ±
+        new KeyValuePair<string, string>("(c)", "©"),    // © (lowercase convenience)
+        new KeyValuePair<string, string>("(r)", "®"),    // ®
+    };
 }
 
 /// <summary>

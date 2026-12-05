@@ -43,6 +43,10 @@ can't be run here; validate.py + review + the ports are the local safety net. CI
   `SettingsService.JsonOptions` — **camelCase, case-sensitive**.)
 - **Store unambiguous values in files**: seconds not `TimeSpan`, ISO date strings not
   serialized `DateOnly`, a day index's meaning spelled out.
+- **A user-managed list persists as DELTAS on defaults, not a frozen snapshot.** `EditorSettings`
+  stores `Custom*`/`Removed*`/`Disabled*` and computes the effective set against `EditorDefaults`
+  at read time. If you store the resolved list instead, new built-in defaults never reach anyone
+  who ever touched the setting, and the file freezes to the defaults that existed that day.
 - **One source of truth per mapping.** When a type→label and a type→body switch can
   disagree, they will (the "second switch" bug). Share one projector.
 - **Crash-safe writes go through `AtomicFile`** (`Core/Services/AtomicFile.cs`) — never

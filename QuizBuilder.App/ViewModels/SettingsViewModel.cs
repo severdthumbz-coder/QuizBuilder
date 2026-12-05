@@ -116,6 +116,10 @@ public sealed class SettingsViewModel : ViewModelBase
 
         AddSpellWordCommand = new RelayCommand(AddSpellWord, () => CanAddSpellWord);
 
+        AddSymbolCommand = new RelayCommand(AddSymbol, () => CanAddSymbol);
+        AddPairCommand = new RelayCommand(AddPair, () => CanAddPair);
+        RefreshEditorLists();
+
         ResetDefaultsCommand = new RelayCommand(ResetDefaults);
         ClearTokenCommand = new RelayCommand(
             () => { _settings.SetGitHubToken(null); Save(); OnPropertyChanged(nameof(HasStoredToken)); },
@@ -846,6 +850,195 @@ public sealed class SettingsViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasSpellWords));
         OnPropertyChanged(nameof(HasNoSpellWords));
     }
+
+    // ----- Editor: special characters & auto-replace ---------------------- //
+
+    private EditorSettings Editor => _settings.Current.Editor;
+
+    /// <summary>Master toggle for type-as-you-go auto-replace ("(R)"->"®").</summary>
+    public bool AutoReplaceEnabled
+    {
+        get => Editor.AutoReplaceEnabled;
+        set
+        {
+            if (Editor.AutoReplaceEnabled == value) return;
+            Editor.AutoReplaceEnabled = value;
+            OnPropertyChanged();
+            Save();
+        }
+    }
+
+    /// <summary>The palette symbols (defaults + custom), each with a remove command.</summary>
+    public ObservableCollection<SymbolRow> PaletteSymbols { get; } = new();
+
+    private string _newSymbol = string.Empty;
+    public string NewSymbol
+    {
+        get => _newSymbol;
+        set
+        {
+            if (SetProperty(ref _newSymbol, value))
+            {
+                OnPropertyChanged(nameof(CanAddSymbol));
+                RelayCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool CanAddSymbol => !string.IsNullOrWhiteSpace(NewSymbol);
+    public RelayCommand AddSymbolCommand { get; private set; } = null!;
+
+    private void AddSymbol()
+    {
+        var symbol = NewSymbol.Trim();
+        NewSymbol = string.Empty;
+        if (symbol.Length == 0) return;
+
+        // Re-adding a removed default un-removes it; a genuinely new symbol is
+        // appended to the custom list. Either way it reappears in the palette.
+        if (EditorDefaults.Symbols.Contains(symbol))
+            Editor.RemovedDefaultSymbols.Remove(symbol);
+        else if (!Editor.CustomSymbols.Contains(symbol))
+            Editor.CustomSymbols.Add(symbol);
+
+        Save();
+        RefreshEditorLists();
+    }
+
+    private void RemoveSymbol(string symbol)
+    {
+        // A custom symbol is dropped; a default is recorded as removed so the
+        // removal sticks without hard-coding the default list in settings.
+        if (Editor.CustomSymbols.Remove(symbol))
+        {
+            // was custom
+        }
+        else if (EditorDefaults.Symbols.Contains(symbol)
+                 && !Editor.RemovedDefaultSymbols.Contains(symbol))
+        {
+            Editor.RemovedDefaultSymbols.Add(symbol);
+        }
+
+        Save();
+        RefreshEditorLists();
+    }
+
+    /// <summary>The active shortcut -> symbol pairs, each with a remove command.</summary>
+    public ObservableCollection<AutoReplaceRow> AutoReplacePairs { get; } = new();
+
+    private string _newShortcut = string.Empty;
+    public string NewShortcut
+    {
+        get => _newShortcut;
+        set
+        {
+            if (SetProperty(ref _newShortcut, value))
+            {
+                OnPropertyChanged(nameof(CanAddPair));
+                RelayCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    private string _newShortcutSymbol = string.Empty;
+    public string NewShortcutSymbol
+    {
+        get => _newShortcutSymbol;
+        set
+        {
+            if (SetProperty(ref _newShortcutSymbol, value))
+            {
+                OnPropertyChanged(nameof(CanAddPair));
+                RelayCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool CanAddPair =>
+        !string.IsNullOrWhiteSpace(NewShortcut) && !string.IsNullOrEmpty(NewShortcutSymbol);
+
+    public RelayCommand AddPairCommand { get; private set; } = null!;
+
+    private void AddPair()
+    {
+        var shortcut = NewShortcut.Trim();
+        var symbol = NewShortcutSymbol;
+        NewShortcut = string.Empty;
+        NewShortcutSymbol = string.Empty;
+        if (shortcut.Length == 0 || symbol.Length == 0) return;
+
+        // A custom pair overrides a default of the same shortcut, and un-disables
+        // it if it had been disabled.
+        Editor.DisabledDefaultShortcuts.Remove(shortcut);
+        Editor.CustomAutoReplace[shortcut] = symbol;
+
+        Save();
+        RefreshEditorLists();
+    }
+
+    private void RemovePair(string shortcut)
+    {
+        if (Editor.CustomAutoReplace.Remove(shortcut))
+        {
+            // was custom (or a custom override of a default); if a default of the
+            // same shortcut still exists, also disable it so removal is complete.
+            if (EditorDefaults.AutoReplace.Any(p => p.Key == shortcut)
+                && !Editor.DisabledDefaultShortcuts.Contains(shortcut))
+                Editor.DisabledDefaultShortcuts.Add(shortcut);
+        }
+        else if (EditorDefaults.AutoReplace.Any(p => p.Key == shortcut)
+                 && !Editor.DisabledDefaultShortcuts.Contains(shortcut))
+        {
+            Editor.DisabledDefaultShortcuts.Add(shortcut);
+        }
+
+        Save();
+        RefreshEditorLists();
+    }
+
+    public void RefreshEditorLists()
+    {
+        PaletteSymbols.Clear();
+        foreach (var s in Editor.EffectiveSymbols())
+            PaletteSymbols.Add(new SymbolRow(s, new RelayCommand(() => RemoveSymbol(s))));
+
+        AutoReplacePairs.Clear();
+        foreach (var (shortcut, symbol) in Editor.EffectiveAutoReplace()
+                     .OrderBy(p => p.Key, StringComparer.Ordinal))
+            AutoReplacePairs.Add(new AutoReplaceRow(shortcut, symbol,
+                new RelayCommand(() => RemovePair(shortcut))));
+
+        OnPropertyChanged(nameof(AutoReplaceEnabled));
+    }
+}
+
+/// <summary>One palette symbol, with a command to remove it from the palette.</summary>
+public sealed class SymbolRow
+{
+    public SymbolRow(string symbol, RelayCommand removeCommand)
+    {
+        Symbol = symbol;
+        RemoveCommand = removeCommand;
+    }
+
+    public string Symbol { get; }
+    public RelayCommand RemoveCommand { get; }
+}
+
+/// <summary>One shortcut -> symbol auto-replace pair, with a remove command.</summary>
+public sealed class AutoReplaceRow
+{
+    public AutoReplaceRow(string shortcut, string symbol, RelayCommand removeCommand)
+    {
+        Shortcut = shortcut;
+        Symbol = symbol;
+        RemoveCommand = removeCommand;
+    }
+
+    public string Shortcut { get; }
+    public string Symbol { get; }
+    public string Display => $"{Shortcut}  →  {Symbol}";
+    public RelayCommand RemoveCommand { get; }
 }
 
 /// <summary>One word in the custom spelling dictionary, with a command to remove it.</summary>

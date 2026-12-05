@@ -453,10 +453,19 @@ REM  Since that failure is silent and produces a corrupt-looking archive,
 REM  Compress-Archive is the safer call: it is present on every Windows that
 REM  can run this script, and it cannot be mistaken for another format.
 REM ---------------------------------------------------------------------------
+REM  The archive goes OUTSIDE the repo so `git add -A` never sweeps it in (a
+REM  64 MB exe-zip was repeatedly committed and triggered GitHub's large-file
+REM  warning). %~dp0 is the repo root (...\Builds\QuizBuilder\); the sibling
+REM  "archives" folder two levels up (...\App Development\QuizBuilder\archives)
+REM  is the destination. Derived from %~dp0, not hard-coded, so it still works
+REM  if the whole tree is moved. Created if missing.
 set "ZIP_NAME=QuizBuilder v!ASSEMBLY_VERSION!.zip"
-set "ZIP_PATH=!ZIP_NAME!"
+for %%I in ("%~dp0..\..\archives") do set "ARCHIVE_DIR=%%~fI"
+if not exist "!ARCHIVE_DIR!" mkdir "!ARCHIVE_DIR!"
+set "ZIP_PATH=!ARCHIVE_DIR!\!ZIP_NAME!"
 
 echo [5/5] Packaging !ZIP_NAME! ...
+echo       into !ARCHIVE_DIR!\
 
 if exist "!ZIP_PATH!" del /q "!ZIP_PATH!"
 

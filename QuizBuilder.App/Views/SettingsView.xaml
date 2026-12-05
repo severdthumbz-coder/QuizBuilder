@@ -561,6 +561,131 @@
                 </StackPanel>
             </Border>
 
+            <!-- Special characters -->
+            <Border Style="{StaticResource SectionCard}">
+                <StackPanel>
+                    <TextBlock Text="Special characters" Style="{StaticResource SectionHeading}" />
+                    <TextBlock Text="Symbols shown in the &quot;Insert symbol&quot; palette on the Quiz Builder tab, and the type-as-you-go shortcuts. Inserting from here always uses the correct character, which avoids the look-alike symbols you can get pasting from Character Map."
+                               Style="{StaticResource Hint}"
+                               TextWrapping="Wrap" />
+
+                    <CheckBox Content="Replace shortcuts as I type (e.g. (R) becomes ®)"
+                              Margin="0,10,0,0"
+                              IsChecked="{Binding AutoReplaceEnabled}" />
+
+                    <!-- Palette symbols -->
+                    <TextBlock Text="Palette symbols" Style="{StaticResource Hint}" Margin="0,14,0,2" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox Width="120"
+                                 VerticalContentAlignment="Center"
+                                 Padding="6,4"
+                                 FontFamily="{DynamicResource Font.Family}"
+                                 FontSize="{DynamicResource Font.Size.Body}"
+                                 Text="{Binding NewSymbol, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Paste or type a symbol to add it to the palette" />
+                        <Button Content="Add symbol"
+                                Command="{Binding AddSymbolCommand}"
+                                Margin="8,0,0,0" Padding="12,4" Cursor="Hand"
+                                FontFamily="{DynamicResource Font.Family}"
+                                FontSize="{DynamicResource Font.Size.Body}" />
+                    </StackPanel>
+
+                    <ItemsControl ItemsSource="{Binding PaletteSymbols}" Margin="0,10,0,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource Brush.SurfaceSunken}"
+                                        CornerRadius="{DynamicResource Radius.Sm}"
+                                        Padding="6,3" Margin="0,0,6,6">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Symbol}"
+                                                   VerticalAlignment="Center"
+                                                   FontFamily="{DynamicResource Font.Family}"
+                                                   FontSize="16"
+                                                   Foreground="{DynamicResource Brush.TextPrimary}" />
+                                        <Button Content="&#xE711;"
+                                                Command="{Binding RemoveCommand}"
+                                                Margin="6,0,0,0" Padding="2,0"
+                                                Cursor="Hand"
+                                                Background="Transparent"
+                                                Foreground="{DynamicResource Brush.Error}"
+                                                BorderThickness="0"
+                                                FontFamily="Segoe MDL2 Assets"
+                                                FontSize="10"
+                                                VerticalAlignment="Center"
+                                                ToolTip="Remove from palette" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Auto-replace shortcuts -->
+                    <TextBlock Text="Type-as-you-go shortcuts" Style="{StaticResource Hint}" Margin="0,14,0,2" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox Width="120"
+                                 VerticalContentAlignment="Center"
+                                 Padding="6,4"
+                                 FontFamily="{DynamicResource Font.Family}"
+                                 FontSize="{DynamicResource Font.Size.Body}"
+                                 Text="{Binding NewShortcut, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="The text you type, e.g. (R)" />
+                        <TextBlock Text="&#x2192;" VerticalAlignment="Center" Margin="8,0"
+                                   FontFamily="{DynamicResource Font.Family}"
+                                   FontSize="{DynamicResource Font.Size.Body}"
+                                   Foreground="{DynamicResource Brush.TextSecondary}" />
+                        <TextBox Width="80"
+                                 VerticalContentAlignment="Center"
+                                 Padding="6,4"
+                                 FontFamily="{DynamicResource Font.Family}"
+                                 FontSize="{DynamicResource Font.Size.Body}"
+                                 Text="{Binding NewShortcutSymbol, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="The symbol it becomes, e.g. ®" />
+                        <Button Content="Add shortcut"
+                                Command="{Binding AddPairCommand}"
+                                Margin="8,0,0,0" Padding="12,4" Cursor="Hand"
+                                FontFamily="{DynamicResource Font.Family}"
+                                FontSize="{DynamicResource Font.Size.Body}" />
+                    </StackPanel>
+
+                    <ItemsControl ItemsSource="{Binding AutoReplacePairs}" Margin="0,10,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource Brush.SurfaceSunken}"
+                                        Padding="8,4" Margin="0,0,0,4">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0"
+                                                   Text="{Binding Display}"
+                                                   VerticalAlignment="Center"
+                                                   FontFamily="{DynamicResource Font.Family}"
+                                                   FontSize="{DynamicResource Font.Size.Body}"
+                                                   Foreground="{DynamicResource Brush.TextPrimary}" />
+                                        <Button Grid.Column="1"
+                                                Content="Remove"
+                                                Command="{Binding RemoveCommand}"
+                                                Padding="8,2" Cursor="Hand"
+                                                Background="Transparent"
+                                                Foreground="{DynamicResource Brush.Error}"
+                                                BorderBrush="{DynamicResource Brush.Border}"
+                                                BorderThickness="1"
+                                                FontFamily="{DynamicResource Font.Family}"
+                                                FontSize="{DynamicResource Font.Size.Caption}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
             <!-- AI grammar review (opt-in) -->
             <Border Style="{StaticResource SectionCard}">
                 <StackPanel>

@@ -79,6 +79,19 @@ public partial class QuizBuilderView : UserControl
     }
 
     /// <summary>
+    /// Inserts a clicked palette symbol into the editor field the user last had
+    /// focus in, then closes the palette. The actual insertion (caret, selection
+    /// replace, refocus) is handled by EditorTextAssist, which tracks that field.
+    /// </summary>
+    private void OnInsertSymbolClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Content: string symbol })
+            EditorTextAssist.InsertIntoLastFocused(symbol);
+
+        SymbolPaletteButton.IsChecked = false;
+    }
+
+    /// <summary>
     /// Opens the AI grammar-check dialog, defaulting the scope to the whole quiz
     /// (this is the Builder tab). A fresh view model each time reviews the
     /// current document state.

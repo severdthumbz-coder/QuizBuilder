@@ -1,8 +1,47 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 57 (stage `quizbuilder-list-polish`)
-**Deliverable:** `QuizBuilder_v0.26.0.57.zip` (kept in a sibling folder, outside the repo tree)
-**Status:** **b57 is three Quiz Builder tab UX tweaks (J-requested). No Core changes.**
+**Last shipped:** v0.26.0 build 58 (stage `quizbuilder-special-chars`)
+**Deliverable:** `QuizBuilder v0.26.0.58.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b58 adds special-character support (palette + auto-replace + font fallback) and a Settings section to manage it. Plus build.bat/.gitignore now send the zip to `..\..\archives` so it never gets git-added.**
+
+Two problems, both fixed:
+1. **"Weird symbol from Charmap" / wrong glyph** = root cause was the themed font lacking the
+   glyph (per-glyph fallback never happened) AND Charmap offering look-alike code points. Fixed in
+   `Theming/ThemeResourceBuilder.cs`: `WithSymbolFallback(stack)` appends `"Segoe UI Symbol","Segoe UI"`
+   (de-duped) to the themed `FontFamily`, so a glyph the themed font lacks resolves via WPF's
+   per-glyph fallback instead of rendering as tofu. The palette inserts CANONICAL code points
+   (®=U+00AE, ™=U+2122, ©=U+00A9), sidestepping Charmap's look-alikes.
+2. **No easy way to insert symbols.** Added BOTH (J asked for both):
+   - **Auto-replace** (`Core/Services/AutoReplace.cs`, proven first in `tools/port/auto_replace_port.py`,
+     16 checks): `(R)→®`, `(C)→©`, `(TM)→™`, `-->→→`, `...→…`, etc. Fires only at the caret,
+     longest matching suffix wins, correct caret math. Wired to editor TextBoxes via the attached
+     property `Controls/EditorTextAssist.cs` (`Enabled`), applied once on the shared `EditorTextBox`
+     style in `QuestionEditorTemplates.xaml` so ALL editor fields get it. `_suppress` static guard
+     prevents TextChanged re-entrancy. `SettingsProvider` set in `App.xaml.cs` after settings load.
+   - **Palette:** the `Ω Insert symbol` ToggleButton+Popup above the editor (`QuizBuilderView.xaml`),
+     WrapPanel of buttons bound to `QuizBuilderViewModel.SymbolPalette`, each inserts at the last
+     focused editor's caret via `EditorTextAssist.InsertIntoLastFocused`.
+
+**Settings / data model (`Core/Interfaces/ISettingsService.cs`):** `AppSettings.Editor` (new
+`EditorSettings`) stores only DELTAS against `EditorDefaults` — `CustomSymbols`,
+`RemovedDefaultSymbols`, `CustomAutoReplace`, `DisabledDefaultShortcuts`, `AutoReplaceEnabled`.
+`EffectiveSymbols()` = defaults minus removed + custom (distinct); `EffectiveAutoReplace()` =
+defaults minus disabled, merged with custom (custom wins). **Why deltas:** new built-in defaults
+still reach existing users, and an old settings.json with no `editor` block loads fine (plain
+get/set + defaults, never `required`). Settings UI in `SettingsViewModel.cs` + `SettingsView.xaml`
+("Special characters" card). **[LESSON] store a managed list as deltas-on-defaults, not a frozen
+snapshot, or the user is stuck with whatever defaults existed the day they first changed anything.**
+
+Tests: `QuizBuilder.Tests/EditorSymbolsTests.cs` pins AutoReplace.Apply, EffectiveSymbols/
+EffectiveAutoReplace, legacy-settings-load (no editor block), and JSON round-trip.
+
+validate.py: ALL 13 PASS. **[NOTE] no .NET SDK locally — the C# compiles were reasoned through
+the port + validate.py; CI is the gate.** The auto-replace + settings-delta LOGIC is covered by
+the port and the xUnit tests, so CI's test run is a real check on it, not just a compile.
+
+---
+
+### Earlier status (b57): three Quiz Builder tab UX tweaks (J-requested). No Core changes.
 1. **Inverse selection highlight** for the Section and Question lists. Both ListBoxes had
    NO `ItemContainerStyle`, so selection used WPF's pale default that dims on blur. Added a
    shared `ListRowSelectable` `ItemContainerStyle` in `QuizBuilderView.xaml`: selected row =

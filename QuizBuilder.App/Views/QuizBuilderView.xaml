@@ -611,12 +611,71 @@
                               Focusable="False"
                               Visibility="{Binding HasSelectedQuestion, Converter={StaticResource BoolVis}}">
                     <StackPanel Margin="20">
-                        <TextBlock Text="{Binding SelectedEditor.KindDisplayName}"
-                                   FontFamily="{DynamicResource Font.Family}"
-                                   FontSize="{DynamicResource Font.Size.Subtitle}"
-                                   FontWeight="{DynamicResource Font.Weight.Bold}"
-                                   Foreground="{DynamicResource Brush.TextPrimary}"
-                                   Margin="0,0,0,14" />
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding SelectedEditor.KindDisplayName}"
+                                       VerticalAlignment="Center"
+                                       FontFamily="{DynamicResource Font.Family}"
+                                       FontSize="{DynamicResource Font.Size.Subtitle}"
+                                       FontWeight="{DynamicResource Font.Weight.Bold}"
+                                       Foreground="{DynamicResource Brush.TextPrimary}" />
+
+                            <!-- Insert symbol: drops a palette of special characters
+                                 and inserts the clicked one into the field you were
+                                 last editing. The glyph is Ω (U+03A9). -->
+                            <ToggleButton Grid.Column="1"
+                                          x:Name="SymbolPaletteButton"
+                                          Content="&#x03A9;  Insert symbol"
+                                          Padding="10,4" MinHeight="28" Cursor="Hand"
+                                          FontFamily="{DynamicResource Font.Family}"
+                                          FontSize="{DynamicResource Font.Size.Caption}"
+                                          Background="Transparent"
+                                          Foreground="{DynamicResource Brush.TextPrimary}"
+                                          BorderBrush="{DynamicResource Brush.Border}"
+                                          BorderThickness="1"
+                                          ToolTip="Insert a special character at the cursor" />
+
+                            <Popup PlacementTarget="{Binding ElementName=SymbolPaletteButton}"
+                                   Placement="Bottom"
+                                   StaysOpen="False"
+                                   AllowsTransparency="True"
+                                   IsOpen="{Binding IsChecked, ElementName=SymbolPaletteButton}">
+                                <Border Background="{DynamicResource Brush.Surface}"
+                                        BorderBrush="{DynamicResource Brush.Border}"
+                                        BorderThickness="1"
+                                        CornerRadius="{DynamicResource Radius.Md}"
+                                        Padding="8" Margin="0,4,0,0"
+                                        MaxWidth="320">
+                                    <ItemsControl ItemsSource="{Binding SymbolPalette}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Content="{Binding}"
+                                                        Click="OnInsertSymbolClick"
+                                                        Width="34" Height="34" Margin="2"
+                                                        Cursor="Hand"
+                                                        FontFamily="{DynamicResource Font.Family}"
+                                                        FontSize="16"
+                                                        Background="Transparent"
+                                                        Foreground="{DynamicResource Brush.TextPrimary}"
+                                                        BorderBrush="{DynamicResource Brush.Border}"
+                                                        BorderThickness="1"
+                                                        ToolTip="{Binding}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Border>
+                            </Popup>
+                        </Grid>
 
                         <!-- The per-type editor. DataTemplate picks it by ViewModel type. -->
                         <ContentControl Content="{Binding SelectedEditor}" />

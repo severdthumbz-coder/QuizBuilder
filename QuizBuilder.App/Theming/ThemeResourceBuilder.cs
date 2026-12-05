@@ -160,8 +160,14 @@ public static class ThemeResourceBuilder
         // The token carries a CSS-style stack ("Georgia, Cambria, serif").
         // WPF's FontFamily accepts a comma-separated list and falls back
         // left-to-right, so the stack passes through directly.
-        d["Font.Family"] = new FontFamily(t.FontFamily);
-        d["Font.Family.Mono"] = new FontFamily(t.MonoFontFamily);
+        //
+        // A broad symbol-bearing family is appended to every stack so a glyph the
+        // themed font lacks (®, ™, ©, —, …, and anything a user pastes) resolves
+        // through WPF's font fallback instead of rendering as a tofu box. This was
+        // a real complaint: symbols typed or pasted into a question showed as
+        // boxes/garbage because the themed serif had no glyph for them.
+        d["Font.Family"] = new FontFamily(WithSymbolFallback(t.FontFamily));
+        d["Font.Family.Mono"] = new FontFamily(WithSymbolFallback(t.MonoFontFamily));
 
         d["Font.Size.Caption"] = t.Caption;
         d["Font.Size.Body"] = t.Body;
@@ -176,6 +182,27 @@ public static class ThemeResourceBuilder
 
         d["Font.LineHeight.Body"] = t.Body * t.LineHeightBody;
         d["Font.LineHeight.Heading"] = t.Title * t.LineHeightHeading;
+    }
+
+    /// <summary>
+    /// Appends broad Unicode-bearing families to a CSS-style font stack, so WPF
+    /// can fall back for a glyph the themed font lacks. "Segoe UI Symbol" ships
+    /// on every supported Windows and carries ®, ™, ©, arrows, math and the like;
+    /// "Segoe UI" is a second net. Families already present are not re-added.
+    /// </summary>
+    private static string WithSymbolFallback(string stack)
+    {
+        var fallbacks = new[] { "Segoe UI Symbol", "Segoe UI" };
+
+        var present = stack
+            .Split(',')
+            .Select(p => p.Trim().Trim('\'', '"'))
+            .Where(p => p.Length > 0)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var toAdd = fallbacks.Where(f => !present.Contains(f));
+        var extra = string.Join(", ", toAdd);
+        return extra.Length == 0 ? stack : stack + ", " + extra;
     }
 
     private static void AddSpacing(ResourceDictionary d, SpacingTokens s)

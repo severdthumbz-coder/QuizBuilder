@@ -5,3 +5,8 @@ publish/
 
 # Transient: build.bat copies the user's settings here across a clean.
 .build-preserve/
+
+# Build archives. build.bat now writes "QuizBuilder v<version>.zip" to the
+# sibling archives\ folder OUTSIDE the repo, but ignore any that land here so a
+# stray exe-zip is never committed again (they trip GitHub's large-file warning).
+*.zip

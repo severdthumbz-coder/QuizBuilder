@@ -195,12 +195,30 @@ public sealed class QuizBuilderViewModel : ViewModelBase
 
         _document.DocumentChanged += (_, e) => OnDocumentChanged(e);
 
+        // Keep the insert-symbol palette in step with the Settings tab: editing
+        // the symbol list there saves settings, which raises this event.
+        _settings.SettingsChanged += (_, _) => RefreshSymbolPalette();
+
+        RefreshSymbolPalette();
         Rebuild();
     }
 
     public ObservableCollection<SectionViewModel> Sections { get; }
     public ObservableCollection<QuestionRowViewModel> Questions { get; }
     public IReadOnlyList<QuestionTypeOption> QuestionTypes { get; }
+
+    /// <summary>
+    /// The symbols shown in the editor's "insert symbol" palette, from settings
+    /// (defaults + the user's additions). Re-read via <see cref="RefreshSymbolPalette"/>
+    /// when the Settings tab changes the list, so no restart is needed.
+    /// </summary>
+    public IReadOnlyList<string> SymbolPalette { get; private set; } = Array.Empty<string>();
+
+    public void RefreshSymbolPalette()
+    {
+        SymbolPalette = _settings.Current.Editor.EffectiveSymbols();
+        OnPropertyChanged(nameof(SymbolPalette));
+    }
 
     public RelayCommand AddSectionCommand { get; }
     public RelayCommand RemoveSectionCommand { get; }
