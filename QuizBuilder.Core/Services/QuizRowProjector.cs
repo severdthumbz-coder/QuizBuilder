@@ -50,6 +50,7 @@ public static class QuizRowProjector
             [QuizSheetSchema.Prompt] = question.Prompt,
             [QuizSheetSchema.Points] = question.Points.ToString("R", CultureInfo.InvariantCulture),
             [QuizSheetSchema.Hint] = question.Hint ?? string.Empty,
+            [QuizSheetSchema.Explanation] = question.Explanation ?? string.Empty,
         };
 
         switch (question)

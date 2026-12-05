@@ -17,11 +17,12 @@ namespace QuizBuilder.App.ViewModels;
 /// </summary>
 public sealed class TakeQuestionViewModel : ViewModelBase
 {
-    public TakeQuestionViewModel(CompiledQuestion compiled, Func<string?, byte[]?> imageResolver, QuestionAnswer? restore = null)
+    public TakeQuestionViewModel(CompiledQuestion compiled, Func<string?, byte[]?> imageResolver, QuestionAnswer? restore = null, bool explanationsEnabled = true)
     {
         Compiled = compiled;
         Answer = restore ?? new QuestionAnswer();
         _imageResolver = imageResolver;
+        _explanationsEnabled = explanationsEnabled;
 
         Choices = new ObservableCollection<TakeChoiceViewModel>();
         Blanks = new ObservableCollection<TakeBlankViewModel>();
@@ -48,6 +49,35 @@ public sealed class TakeQuestionViewModel : ViewModelBase
     public string Prompt => Question.Prompt;
     public string? Hint => Question.Hint;
     public bool HasHint => !string.IsNullOrWhiteSpace(Question.Hint);
+
+    private readonly bool _explanationsEnabled;
+    private bool _isSubmitted;
+
+    /// <summary>
+    /// Set by the parent once the quiz is submitted; flips
+    /// <see cref="ShowExplanation"/> on for questions that have an explanation.
+    /// </summary>
+    public bool IsSubmitted
+    {
+        get => _isSubmitted;
+        set
+        {
+            if (_isSubmitted == value) return;
+            _isSubmitted = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ShowExplanation));
+        }
+    }
+
+    public string? Explanation => Question.Explanation;
+    public bool HasExplanation => !string.IsNullOrWhiteSpace(Question.Explanation);
+
+    /// <summary>
+    /// Whether to show the answer explanation for this question: only after the
+    /// quiz is submitted, only when the setting is on, and only when the author
+    /// actually wrote one. A question with no explanation shows nothing.
+    /// </summary>
+    public bool ShowExplanation => _explanationsEnabled && IsSubmitted && HasExplanation;
 
     public string PointsLabel =>
         $"{AttemptRecordBuilder.FormatPoints(Question.Points)} {(Question.Points == 1 ? "point" : "points")}";
@@ -485,7 +515,8 @@ public sealed class TakeQuizViewModel : ViewModelBase
 
         Questions = new ObservableCollection<TakeQuestionViewModel>(
             quiz.Sections.SelectMany(s => s.Questions).Select((q, i) =>
-                new TakeQuestionViewModel(q, imageResolver, restoreAnswers?.ElementAtOrDefault(i))));
+                new TakeQuestionViewModel(q, imageResolver, restoreAnswers?.ElementAtOrDefault(i),
+                    _settings.ShowAnswerExplanations)));
 
         foreach (var question in Questions)
             question.AnswerChanged += (_, _) => OnPropertyChanged(nameof(ProgressLabel));
@@ -657,6 +688,12 @@ public sealed class TakeQuizViewModel : ViewModelBase
         if (_isSubmitted) return;
 
         _isSubmitted = true;
+
+        // Reveal answer explanations on every question now the quiz is done.
+        // Questions without an explanation, or when the setting is off, still show
+        // nothing (ShowExplanation gates all three conditions).
+        foreach (var question in Questions)
+            question.IsSubmitted = true;
 
         // Stop the clock first. Otherwise the countdown keeps running behind the
         // results screen, reaches zero, and fires auto-submit against an attempt

@@ -185,4 +185,39 @@ public class PackageBackwardCompatTests : System.IDisposable
         Assert.Equal(_package.CurrentFormatVersion, result.FormatVersion);
         Assert.True(result.FormatVersion >= 2);
     }
+
+    [Fact]
+    public async Task AnswerExplanationSurvivesASaveAndLoad()
+    {
+        // The author's answer explanation is an optional per-question field; a
+        // save/load must preserve it (and a null one must stay null), since the
+        // Take flow shows it verbatim after completion.
+        var doc = LegacyQuiz();
+        var q = doc.Sections[0].Questions;
+        q[0].Explanation = "Paris has been the capital since 987.";   // has one
+        q[1].Explanation = null;                                       // has none
+
+        var path = Path.Combine(_dir, "explained.qbx");
+        await _package.SaveAsync(doc, path);
+
+        var loaded = (await _package.LoadAsync(path)).Document;
+        var lq = loaded.Sections[0].Questions;
+
+        Assert.Equal("Paris has been the capital since 987.", lq[0].Explanation);
+        Assert.True(string.IsNullOrWhiteSpace(lq[1].Explanation));
+    }
+
+    [Fact]
+    public async Task AnOlderFileWithNoExplanationFieldStillLoads()
+    {
+        // Explanation is a plain nullable string with no default, so a quiz.json
+        // written before the field existed simply deserialises it as null rather
+        // than failing to load (the "never add a required field" rule in action).
+        var path = WritePackage(2, LegacyQuiz());
+
+        var loaded = (await _package.LoadAsync(path)).Document;
+
+        Assert.All(loaded.Sections[0].Questions,
+            question => Assert.Null(question.Explanation));
+    }
 }

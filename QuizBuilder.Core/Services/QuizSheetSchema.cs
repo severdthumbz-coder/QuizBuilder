@@ -38,6 +38,7 @@ public static class QuizSheetSchema
     public const string Prompt = "Prompt";
     public const string Points = "Points";
     public const string Hint = "Hint";
+    public const string Explanation = "Explanation";
     public const string Extra = "Extra";
 
     public static string Option(int n) => $"Option {n}";
@@ -50,7 +51,7 @@ public static class QuizSheetSchema
 
     private static List<string> BuildHeaders()
     {
-        var headers = new List<string> { Section, Type, Prompt, Points, Hint };
+        var headers = new List<string> { Section, Type, Prompt, Points, Hint, Explanation };
 
         for (var i = 1; i <= MaxOptions; i++) headers.Add(Option(i));
         for (var i = 1; i <= MaxOptions; i++) headers.Add(Correct(i));
@@ -121,5 +122,9 @@ public static class QuizSheetSchema
 
         ("Hint",
             "Optional, any type. Shown to the student under the question."),
+
+        ("Explanation",
+            "Optional, any type. Shown after the quiz is completed, explaining the correct answer "
+            + "(when \"Show answer explanations\" is on in Settings). Leave blank for no explanation."),
     };
 }

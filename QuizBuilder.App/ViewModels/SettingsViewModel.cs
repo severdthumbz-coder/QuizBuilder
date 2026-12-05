@@ -481,6 +481,16 @@ public sealed class SettingsViewModel : ViewModelBase
         set { Quiz.RandomizeAnswerOrder = value; Save(); OnPropertyChanged(); }
     }
 
+    /// <summary>
+    /// When on, a question's answer explanation (if the author wrote one) is shown
+    /// after the quiz is completed. Questions with no explanation show nothing.
+    /// </summary>
+    public bool ShowAnswerExplanations
+    {
+        get => Quiz.ShowAnswerExplanations;
+        set { Quiz.ShowAnswerExplanations = value; Save(); OnPropertyChanged(); }
+    }
+
     // --- Timing -----------------------------------------------------------
 
     public bool HasTimeLimit

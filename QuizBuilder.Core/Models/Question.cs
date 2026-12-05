@@ -53,6 +53,13 @@ public abstract class Question
     public string? Hint { get; set; }
 
     /// <summary>
+    /// Optional explanation of the correct answer, shown after the quiz is
+    /// completed (when the "show answer explanations" setting is on). Null or
+    /// blank means no explanation exists for this question, and nothing is shown.
+    /// </summary>
+    public string? Explanation { get; set; }
+
+    /// <summary>
     /// Path to an attached image, relative to the .qbx package root
     /// (e.g. "images/3f2a....png"). Null when no image is attached.
     /// Stored as a package-relative path -- never an absolute disk path,
@@ -75,6 +82,7 @@ public abstract class Question
         target.Prompt = Prompt;
         target.Points = Points;
         target.Hint = Hint;
+        target.Explanation = Explanation;
         target.ImageRelativePath = ImageRelativePath;
     }
 }

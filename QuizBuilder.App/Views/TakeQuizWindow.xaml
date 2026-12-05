@@ -386,6 +386,29 @@
                                             </Style>
                                         </ContentControl.Style>
                                     </ContentControl>
+
+                                    <!-- Answer explanation, shown after submit when
+                                         the question has one and the setting is on.
+                                         ShowExplanation gates all three conditions. -->
+                                    <Border Background="{DynamicResource Brush.SurfaceSunken}"
+                                            BorderBrush="{DynamicResource Brush.Border}"
+                                            BorderThickness="0,0,0,0"
+                                            CornerRadius="{DynamicResource Radius.Sm}"
+                                            Padding="12,10"
+                                            Margin="0,12,0,0"
+                                            Visibility="{Binding ShowExplanation, Converter={StaticResource BoolVis}}">
+                                        <StackPanel>
+                                            <TextBlock Text="Explanation"
+                                                       FontFamily="{DynamicResource Font.Family}"
+                                                       FontSize="{DynamicResource Font.Size.Caption}"
+                                                       FontWeight="{DynamicResource Font.Weight.Bold}"
+                                                       Foreground="{DynamicResource Brush.TextSecondary}"
+                                                       Margin="0,0,0,4" />
+                                            <TextBlock Text="{Binding Explanation}"
+                                                       Style="{StaticResource Body}"
+                                                       TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Border>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>

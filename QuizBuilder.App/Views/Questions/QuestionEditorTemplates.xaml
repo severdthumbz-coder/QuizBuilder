@@ -80,6 +80,20 @@
                              Style="{StaticResource EditorTextBox}" />
                 </StackPanel>
             </Grid>
+
+            <!-- Answer explanation. Shown to the taker after they finish, when the
+                 "show answer explanations" setting is on; a blank one shows
+                 nothing either way. Multi-line like the prompt. -->
+            <TextBlock Text="Answer explanation (optional)"
+                       Style="{StaticResource EditorLabel}"
+                       Margin="0,12,0,0" />
+            <TextBox Text="{Binding Explanation, UpdateSourceTrigger=LostFocus}"
+                     Style="{StaticResource EditorTextBox}"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     MinHeight="48"
+                     VerticalScrollBarVisibility="Auto"
+                     ToolTip="Explain why the answer is correct. Shown after the quiz is completed." />
         </StackPanel>
     </DataTemplate>
 

@@ -483,6 +483,9 @@ public sealed class ExcelImporter : IExcelImporter
         var hint = Value(cells, headers, QuizSheetSchema.Hint);
         if (!string.IsNullOrWhiteSpace(hint)) question.Hint = hint;
 
+        var explanation = Value(cells, headers, QuizSheetSchema.Explanation);
+        if (!string.IsNullOrWhiteSpace(explanation)) question.Explanation = explanation;
+
         var pointsText = Value(cells, headers, QuizSheetSchema.Points);
         if (string.IsNullOrWhiteSpace(pointsText))
         {

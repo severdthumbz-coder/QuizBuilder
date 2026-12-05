@@ -255,6 +255,22 @@
                 </StackPanel>
             </Border>
 
+            <!-- After completion / feedback -->
+            <Border Style="{StaticResource SectionCard}">
+                <StackPanel>
+                    <TextBlock Text="After completion" Style="{StaticResource SectionHeading}" />
+                    <TextBlock Text="What the taker sees once the quiz is finished."
+                               Style="{StaticResource Hint}" />
+                    <CheckBox Content="Show answer explanations when the quiz is completed"
+                              Margin="0,8,0,0"
+                              IsChecked="{Binding ShowAnswerExplanations}" />
+                    <TextBlock Text="Add an explanation to a question in the Quiz Builder tab (the &quot;Answer explanation (optional)&quot; field). Questions without one show nothing, so this only affects questions that have an explanation."
+                               Style="{StaticResource Hint}"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,0" />
+                </StackPanel>
+            </Border>
+
             <!-- Timing -->
             <Border Style="{StaticResource SectionCard}">
                 <StackPanel>

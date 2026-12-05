@@ -1,8 +1,38 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 59 (stage `quizbuilder-special-chars`)
-**Deliverable:** `QuizBuilder v0.26.0.59.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b59 is two small follow-ups to b58 (J-requested). No Core changes.**
+**Last shipped:** v0.26.0 build 60 (stage `quizbuilder-answer-explanations`)
+**Deliverable:** `QuizBuilder v0.26.0.60.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b60 ships answer explanations (J-requested). The code already existed in the working
+tree but had NEVER been packaged — b58 and b59 both went out without it. This is the first build that
+actually carries it. Everything below in b59/b58 is also in this build.**
+
+**Answer explanations — what's where (all already wired; b60 is the ship + tests):**
+- `Core/Models/Question.cs`: `string? Explanation` on the base `Question` (so ALL types have it),
+  cloned in `CopyCommonTo`. Plain nullable, no default → old `.qbx`/settings load fine.
+- Editor: `QuestionEditorTemplates.xaml` `CommonFieldsTemplate` has an "Answer explanation (optional)"
+  multi-line TextBox after Hint — every type's editor includes CommonFields, so every type gets it.
+- Setting: `QuizSettings.ShowAnswerExplanations` (default **true**); `SettingsViewModel.ShowAnswerExplanations`;
+  `SettingsView.xaml` "After completion" card checkbox.
+- Take flow: `TakeQuestionViewModel.ShowExplanation = _explanationsEnabled && IsSubmitted && HasExplanation`
+  (`HasExplanation` = not whitespace). `TakeQuizWindow.xaml` shows a SurfaceSunken "Explanation" card
+  gated on `ShowExplanation` via `BoolVis`. **A blank explanation shows nothing; types where it doesn't
+  fit are just left blank — exactly the "not all types warrant one" ask.**
+- Excel: round-trips through `QuizSheetSchema.Explanation` (export + import).
+
+**Why this matters for the ship loop:** a feature can be DONE in the working tree and still never reach
+the user if a build is cut before it. b58/b59 did exactly that. **[LESSON] before packaging, diff the
+feature against the LAST SHIPPED zip, not just the working tree — `python3 -c` unzip + grep — so an
+unshipped feature on disk isn't silently carried as "already done".**
+
+Tests/ports (b60): `tools/port/explanation_gating_port.py` (the enabled&&submitted&&non-blank truth
+table, 14 checks); `PackageBackwardCompatTests` gains `AnswerExplanationSurvivesASaveAndLoad` and
+`AnOlderFileWithNoExplanationFieldStillLoads`.
+
+validate.py: ALL 13 PASS.
+
+---
+
+### Earlier status (b59): two small follow-ups to b58 (J-requested). No Core changes.
 
 1. **Selected-section count pill now readable.** In `QuizBuilderView.xaml` the section
    count `Border`+`TextBlock` were a fixed `Brush.SelectedOverlay` fill with `Brush.TextSecondary`

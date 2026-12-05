@@ -19,10 +19,15 @@ number, and per-build detail. This file is the durable discipline; HANDOFF is hi
 1. Risk-bearing logic: prove it in `tools/port/<name>.py` FIRST, then translate to C#.
    Keep port and C# in step.
 2. Write/adjust xUnit tests in Core.
-3. `python3 -I tools/validate.py` — advisory, must pass all 12 checks.
+3. `python3 -I tools/validate.py` — advisory, must pass all 13 checks.
 4. Bump `build` in `version.json`; add a `VersionEntry` to `HelpViewModel.cs` (newest
    first, **real date** — check the actual date, don't guess); update `HANDOFF.md`.
 5. Package a zip ONE folder above the repo (never inside it — `*.zip` is gitignored).
+   **Before packaging, diff the feature against the LAST SHIPPED zip, not just the
+   working tree** (`python3 -c` unzip + grep). A feature can be fully built on disk yet
+   never have been packaged — b58/b59 shipped twice without the answer-explanation code
+   that was sitting in the tree the whole time. "It's done" in the working copy ≠ "the
+   user has it."
 6. Give git commands as one line: `git add -A; git commit -m "..."; git push`.
 
 **CI is the real gate** — there's no .NET SDK in the authoring environment, so builds

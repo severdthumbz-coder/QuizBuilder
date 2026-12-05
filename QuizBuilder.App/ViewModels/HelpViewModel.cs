@@ -122,6 +122,11 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 60, "2026-12-05", new[]
+        {
+            "Answer explanations. Each question now has an optional \"Answer explanation\" field in the Quiz Builder (next to Hint), where you can say why the answer is correct. When the taker finishes the quiz, the explanation is shown under that question. Questions you leave blank show nothing, so you only need to add explanations where they help — and types where an explanation doesn't fit (like Essay) can just be left empty.",
+            "There's a toggle for it in Settings → After completion (\"Show answer explanations when the quiz is completed\"), on by default. Turn it off to hide all explanations without deleting them.",
+        }),
         new VersionEntry("0.26.0", 59, "2026-12-05", new[]
         {
             "The question-count badge on a selected section is now readable. When a section is selected its row inverts to the theme's primary colour; the count pill now inverts with it (light pill, primary-colour number) instead of disappearing into the dark row.",

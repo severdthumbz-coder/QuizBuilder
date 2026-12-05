@@ -381,6 +381,15 @@ public sealed class QuizSettings
     public bool RandomizeQuestionOrder { get; set; }
     public bool RandomizeAnswerOrder { get; set; }
 
+    /// <summary>
+    /// When on, a question's answer explanation (if the author wrote one) is
+    /// shown after the quiz is completed. A question with no explanation shows
+    /// nothing either way, so this toggle only affects questions that have one.
+    /// Defaults to on: an author who takes the trouble to write an explanation
+    /// almost always wants the taker to see it.
+    /// </summary>
+    public bool ShowAnswerExplanations { get; set; } = true;
+
     /// <summary>Null means no time limit.</summary>
     public int? TimeLimitMinutes { get; set; }
 
