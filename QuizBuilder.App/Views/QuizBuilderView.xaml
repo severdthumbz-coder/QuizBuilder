@@ -83,6 +83,70 @@
                      broken. Clicks pass through to the field. -->
                 <Setter Property="IsHitTestVisible" Value="False" />
             </Style>
+
+            <!--
+              Selection visual for the Section and Question lists. The default
+              ListBoxItem highlight is a pale wash that is hard to spot and fades
+              further when the list loses focus. This instead paints the selected
+              row in the theme's PRIMARY colour (an inverse of the surface) with
+              on-primary text, so it reads at a glance; when the list is not the
+              focused control the same fill drops to 55% opacity, so it stays the
+              obvious selection while clearly reading as "not active".
+
+              Inner text flips because the selected trigger sets
+              TextElement.Foreground on the row, and the template's main text
+              elements inherit it (their explicit Foreground was removed). Hover
+              on an unselected row gets a light overlay for feedback.
+            -->
+            <Style x:Key="ListRowSelectable" TargetType="ListBoxItem">
+                <Setter Property="SnapsToDevicePixels" Value="True" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Margin" Value="0,1" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ListBoxItem">
+                            <Border x:Name="Bd"
+                                    Background="Transparent"
+                                    CornerRadius="{DynamicResource Radius.Sm}"
+                                    Padding="4,0"
+                                    SnapsToDevicePixels="True">
+                                <ContentPresenter VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <!-- Hover on an unselected row. -->
+                                <MultiTrigger>
+                                    <MultiTrigger.Conditions>
+                                        <Condition Property="IsMouseOver" Value="True" />
+                                        <Condition Property="IsSelected" Value="False" />
+                                    </MultiTrigger.Conditions>
+                                    <Setter TargetName="Bd" Property="Background"
+                                            Value="{DynamicResource Brush.HoverOverlay}" />
+                                </MultiTrigger>
+
+                                <!-- Selected and the list is focused: full-strength inverse. -->
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="Bd" Property="Background"
+                                            Value="{DynamicResource Brush.Primary}" />
+                                    <Setter Property="TextElement.Foreground"
+                                            Value="{DynamicResource Brush.OnPrimary}" />
+                                </Trigger>
+
+                                <!-- Selected but the list is NOT the active selector:
+                                     same inverse, muted, so it still stands apart. -->
+                                <MultiTrigger>
+                                    <MultiTrigger.Conditions>
+                                        <Condition Property="IsSelected" Value="True" />
+                                        <Condition Property="Selector.IsSelectionActive" Value="False" />
+                                    </MultiTrigger.Conditions>
+                                    <Setter TargetName="Bd" Property="Opacity" Value="0.55" />
+                                </MultiTrigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -305,6 +369,7 @@
                 <ListBox x:Name="SectionList"
                          ItemsSource="{Binding Sections}"
                          SelectedItem="{Binding SelectedSection}"
+                         ItemContainerStyle="{StaticResource ListRowSelectable}"
                          Background="Transparent"
                          BorderThickness="0"
                          Margin="8,0"
@@ -338,11 +403,15 @@
                                      title to "Untitled Section", which would
                                      otherwise fire the moment the box is cleared
                                      to retype and yank the caret. -->
+                                <!-- Foreground follows the row (ListBoxItem): the
+                                     selection trigger flips it to on-primary, which
+                                     a TextBox does not inherit via TextElement, so
+                                     it is bound to the container explicitly. -->
                                 <TextBox Grid.Column="1"
                                          Text="{Binding Title, UpdateSourceTrigger=LostFocus}"
                                          Style="{StaticResource EditableField}"
                                          FontSize="{DynamicResource Font.Size.Body}"
-                                         Foreground="{DynamicResource Brush.TextPrimary}"
+                                         Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
                                          AutomationProperties.Name="Section name"
                                          ToolTip="Click to rename this section" />
 
@@ -441,6 +510,7 @@
                 <ListBox x:Name="QuestionList"
                          ItemsSource="{Binding Questions}"
                          SelectedItem="{Binding SelectedQuestion}"
+                         ItemContainerStyle="{StaticResource ListRowSelectable}"
                          Background="Transparent"
                          BorderThickness="0"
                          Margin="8,0"
@@ -469,16 +539,32 @@
                                            ToolTip="Drag to reorder, or use Alt+Up and Alt+Down" />
 
                                 <StackPanel Grid.Column="1">
-                                    <TextBlock Text="{Binding Editor.PromptSummary}"
-                                               TextTrimming="CharacterEllipsis"
-                                               FontFamily="{DynamicResource Font.Family}"
-                                               FontSize="{DynamicResource Font.Size.Body}"
-                                               Foreground="{DynamicResource Brush.TextPrimary}" />
+                                    <!-- Number + prompt on one line. The number is
+                                         its own run so only the prompt ellipsises,
+                                         and the number stays visible. It reflects
+                                         the live 1-based position (see DisplayNumber),
+                                         so ticking the matching answer needs no
+                                         counting. -->
+                                    <StackPanel Orientation="Horizontal">
+                                        <!-- No explicit Foreground on the number or
+                                             prompt: they inherit the row's foreground
+                                             (TextElement.Foreground), which the
+                                             selection trigger flips to on-primary. -->
+                                        <TextBlock Text="{Binding DisplayNumber, StringFormat='{}{0}. '}"
+                                                   FontFamily="{DynamicResource Font.Family}"
+                                                   FontSize="{DynamicResource Font.Size.Body}"
+                                                   FontWeight="{DynamicResource Font.Weight.Bold}" />
+                                        <TextBlock Text="{Binding Editor.PromptSummary}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   FontFamily="{DynamicResource Font.Family}"
+                                                   FontSize="{DynamicResource Font.Size.Body}" />
+                                    </StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
                                         <TextBlock Text="{Binding Editor.KindDisplayName}"
                                                    FontFamily="{DynamicResource Font.Family}"
                                                    FontSize="{DynamicResource Font.Size.Caption}"
-                                                   Foreground="{DynamicResource Brush.TextSecondary}" />
+                                                   Opacity="0.75"
+                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" />
                                         <TextBlock Text="&#xE7BA;"
                                                    FontFamily="Segoe MDL2 Assets"
                                                    FontSize="11"

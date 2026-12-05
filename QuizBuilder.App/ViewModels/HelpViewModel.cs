@@ -122,6 +122,11 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 57, "2026-12-05", new[]
+        {
+            "Quiz Builder tab polish: the selected section and selected question are now highlighted in the theme's primary colour with inverse text, so the current row is obvious at a glance. When the list isn't the active pane the same highlight stays but dims, so you can still tell what's selected without it competing for attention.",
+            "Each question now shows its number before the text (1., 2., 3., …) in the Questions list. The number reflects the live position and updates when you reorder, so you can tick the matching answer from a printed or on-screen source without counting rows.",
+        }),
         new VersionEntry("0.26.0", 56, "2026-12-02", new[]
         {
             "Fixed a crash that stopped the app from starting at all: the Review tab referenced a text style it didn't define, which made the whole app fail to open with no window and no error. The style is now defined where it's used. If an unexpected startup error ever happens again, the app now writes the details to a crash.log next to the program and shows them, instead of closing silently.",

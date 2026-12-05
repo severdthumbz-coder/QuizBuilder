@@ -1,8 +1,34 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 56 (stage `startup-crash-fix`)
-**Deliverable:** `QuizBuilder_v0.26.0.56.zip` (kept in a sibling folder, outside the repo tree)
-**Status:** **b56 fixes a STARTUP CRASH that shipped in b54 and survived through b55.**
+**Last shipped:** v0.26.0 build 57 (stage `quizbuilder-list-polish`)
+**Deliverable:** `QuizBuilder_v0.26.0.57.zip` (kept in a sibling folder, outside the repo tree)
+**Status:** **b57 is three Quiz Builder tab UX tweaks (J-requested). No Core changes.**
+1. **Inverse selection highlight** for the Section and Question lists. Both ListBoxes had
+   NO `ItemContainerStyle`, so selection used WPF's pale default that dims on blur. Added a
+   shared `ListRowSelectable` `ItemContainerStyle` in `QuizBuilderView.xaml`: selected row =
+   `Brush.Primary` fill + on-primary text; when the list isn't the active selector
+   (`Selector.IsSelectionActive=False`) the same fill drops to 0.55 opacity (muted but still
+   clearly selected); unselected hover = `Brush.HoverOverlay`.
+2. **Text flip mechanism:** the selected trigger sets inherited `TextElement.Foreground` =
+   `Brush.OnPrimary` on the row; template `TextBlock`s that had explicit `Foreground` were
+   changed to inherit (number, prompt). A `TextBox` (section title) and the type-label can't
+   inherit `TextElement.Foreground`, so they bind `Foreground` to the ancestor `ListBoxItem`'s
+   Foreground (which the trigger flips). Type-label keeps a 0.75 opacity to stay subdued.
+3. **Question numbers:** `QuestionRowViewModel.DisplayNumber` (new, 1-based) assigned in
+   `RebuildQuestions` (the single choke point for list order — add/remove/duplicate/drag/section
+   switch all route through it, so numbers stay correct after any reorder). Shown as its own
+   bold run before the prompt (`StringFormat='{}{0}. '`) so only the prompt ellipsises.
+
+validate.py: ALL 13 PASS. **[NOTE] no .NET SDK locally, so the selection visuals were reasoned
+through, not run: `TextElement.Foreground` is an inherited attached prop set on the templated
+ListBoxItem, so it reaches ContentPresenter TextBlocks that don't set their own Foreground —
+the standard WPF idiom. If anything renders unreadable on the navy row, the suspect is a child
+with a hard-coded Foreground that should bind to the ancestor instead.** Drag grip + count pill
+keep their own colours (minor dim on the selected row, acceptable).
+
+---
+
+### Earlier status (b56): fixed a STARTUP CRASH that shipped in b54 and survived through b55.
 The app failed to launch at all — no window, nothing in the Windows event log, exit code
 `0xE0434352` (unhandled managed exception). Diagnosed live over the device bridge by
 capturing the exe's stderr: `XamlParseException: Cannot find resource named 'Hint'` thrown

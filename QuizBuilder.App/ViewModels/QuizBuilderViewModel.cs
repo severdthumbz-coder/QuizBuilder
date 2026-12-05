@@ -73,6 +73,7 @@ public sealed class SectionViewModel : ViewModelBase
 public sealed class QuestionRowViewModel : ViewModelBase
 {
     private bool _isSelected;
+    private int _displayNumber;
 
     public QuestionRowViewModel(QuestionEditorViewModel editor) => Editor = editor;
 
@@ -84,6 +85,19 @@ public sealed class QuestionRowViewModel : ViewModelBase
     {
         get => _isSelected;
         set => SetProperty(ref _isSelected, value);
+    }
+
+    /// <summary>
+    /// 1-based position of this question in the current section, shown before the
+    /// prompt so you can tick the matching answer without counting rows. Assigned
+    /// by RebuildQuestions, which is the single point where the list's order is
+    /// settled (add, remove, duplicate, drag-reorder and section switch all route
+    /// through it), so it stays correct after any reorder.
+    /// </summary>
+    public int DisplayNumber
+    {
+        get => _displayNumber;
+        set => SetProperty(ref _displayNumber, value);
     }
 
     public void Refresh()
@@ -721,7 +735,7 @@ public sealed class QuizBuilderViewModel : ViewModelBase
                 // unpredictable.
                 editor.CaptureBeforeChange = _undo.CaptureBeforeChange;
 
-                Questions.Add(new QuestionRowViewModel(editor));
+                Questions.Add(new QuestionRowViewModel(editor) { DisplayNumber = Questions.Count + 1 });
             }
         }
 
