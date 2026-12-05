@@ -52,7 +52,11 @@ param(
     [switch]$Launch,
     [switch]$Clean,
     [switch]$NoBuildCore,
-    [switch]$SkipWorkloadCheck
+    [switch]$SkipWorkloadCheck,
+
+    # Point the build at a specific JDK home (containing bin\java.exe) when auto-
+    # detection can't find a compatible one. Must still be in the supported range.
+    [string]$JdkHome
 )
 
 $ErrorActionPreference = 'Stop'
@@ -143,9 +147,17 @@ if (-not $hasWorkload) {
     if ($listText) {
         if (-not $workloadReport) {
             # Pull the id column from each data row for the diagnostic report.
+            # Skip the header and separator rows: a real workload id is lower-case
+            # and is NOT one of the column headings (which vary by locale but are
+            # commonly Workload/Installed/Manifest/Source/Use/Id).
+            $headerWords = @('workload','installed','manifest','source','use','id',
+                             'version','installation')
             $ids = @()
             foreach ($line in ($listText -split "`r?`n")) {
-                if ($line -match '^\s*([a-z][a-z0-9.\-]+)\s') { $ids += $Matches[1] }
+                if ($line -match '^\s*([a-z][a-z0-9.\-]+)\s' -and
+                    $headerWords -notcontains $Matches[1].ToLower()) {
+                    $ids += $Matches[1]
+                }
             }
             $workloadReport = ($ids | Select-Object -Unique) -join ', '
         }
@@ -166,6 +178,9 @@ if (-not $hasWorkload) {
     foreach ($pr in $packRoots) {
         if ((Test-Path $pr) -and (Get-ChildItem $pr -Directory -ErrorAction SilentlyContinue)) {
             $hasWorkload = $true
+            # Confirmed by the pack on disk; the scraped text report is unreliable
+            # here (it can catch header words), so state the real basis instead.
+            $workloadReport = 'confirmed via Android SDK pack on disk'
             Write-Host "  MAUI workload   : name check inconclusive, but the Android SDK pack" -ForegroundColor Yellow
             Write-Host "                    is installed -- proceeding." -ForegroundColor Yellow
             break
@@ -299,25 +314,88 @@ function Get-JdkMajor([string]$jdkHome) {
 
 $javaSdkArgs = @()
 $jdkCandidates = @()
+
+# An explicit -JdkHome wins -- considered first, still version-checked below so a
+# wrong one fails with the same clear message rather than a cryptic build error.
+if ($JdkHome) { $jdkCandidates += $JdkHome }
+
+# Environment pointers next (considered, not blindly trusted -- version-checked
+# below like every other candidate).
 if ($env:JAVA_HOME) { $jdkCandidates += $env:JAVA_HOME }
-# Android Studio's bundled JetBrains Runtime (a complete JDK).
-$jdkCandidates += (Join-Path $env:ProgramFiles 'Android\Android Studio\jbr')
-$jdkCandidates += (Join-Path ${env:ProgramFiles(x86)} 'Android\Android Studio\jbr')
-$jdkCandidates += (Join-Path $env:LOCALAPPDATA 'Programs\Android Studio\jbr')
-# Microsoft build of OpenJDK, and Adoptium/Temurin, newest-first.
-foreach ($root in @((Join-Path $env:ProgramFiles 'Microsoft'),
-                    (Join-Path $env:ProgramFiles 'Eclipse Adoptium'),
-                    (Join-Path $env:ProgramFiles 'Java'))) {
-    if (Test-Path $root) {
-        Get-ChildItem $root -Directory -Filter 'jdk*' -ErrorAction SilentlyContinue |
-            Sort-Object Name -Descending |
-            ForEach-Object { $jdkCandidates += $_.FullName }
+if ($env:JDK_HOME)  { $jdkCandidates += $env:JDK_HOME }
+
+# Android Studio's bundled JetBrains Runtime (a complete, always-compatible JDK),
+# across the install layouts Studio has used. Both 'jbr' and the older 'jre'.
+$studioRoots = @(
+    (Join-Path $env:ProgramFiles 'Android\Android Studio'),
+    (Join-Path ${env:ProgramFiles(x86)} 'Android\Android Studio'),
+    (Join-Path $env:LOCALAPPDATA 'Programs\Android Studio'),
+    (Join-Path $env:LOCALAPPDATA 'JetBrains\Toolbox\apps\android-studio')  # Toolbox
+)
+foreach ($sr in $studioRoots) {
+    if (-not (Test-Path $sr)) { continue }
+    foreach ($sub in @('jbr', 'jre')) {
+        $p = Join-Path $sr $sub
+        if (Test-Path $p) { $jdkCandidates += $p }
+    }
+    # Toolbox nests the actual install under a versioned folder; look one level in.
+    Get-ChildItem $sr -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+        foreach ($sub in @('jbr', 'jre')) {
+            $p = Join-Path $_.FullName $sub
+            if (Test-Path $p) { $jdkCandidates += $p }
+        }
     }
 }
-# The Android workload sometimes lays down its own OpenJDK under the SDK tree.
+
+# Common JDK vendors' install roots. Match jdk* AND temurin*/jbr*/zulu* folder
+# names, and look one level deeper too (Adoptium nests jdk-21.0.x-hotspot).
+$vendorRoots = @(
+    (Join-Path $env:ProgramFiles 'Microsoft'),
+    (Join-Path $env:ProgramFiles 'Eclipse Adoptium'),
+    (Join-Path $env:ProgramFiles 'Eclipse Foundation'),
+    (Join-Path $env:ProgramFiles 'Java'),
+    (Join-Path $env:ProgramFiles 'Amazon Corretto'),
+    (Join-Path $env:ProgramFiles 'Zulu'),
+    (Join-Path $env:ProgramFiles 'BellSoft\LibericaJDK'),
+    (Join-Path ${env:ProgramFiles(x86)} 'Java'),
+    (Join-Path $env:LOCALAPPDATA 'Programs\Eclipse Adoptium')  # winget per-user
+)
+foreach ($root in $vendorRoots) {
+    if (-not (Test-Path $root)) { continue }
+    Get-ChildItem $root -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '(?i)^(jdk|temurin|zulu|corretto|liberica|openjdk)' } |
+        Sort-Object Name -Descending |
+        ForEach-Object { $jdkCandidates += $_.FullName }
+}
+
+# The .NET Android workload / its OpenJDK can live beside the SDK or under the
+# workload packs; include the likely spots.
 if ($androidSdk) {
     $wljdk = Join-Path $androidSdk 'jdk'
     if (Test-Path $wljdk) { $jdkCandidates += $wljdk }
+}
+$msOpenJdk = Join-Path $env:ProgramFiles 'dotnet\sdk-manifests'   # not a jdk; skip
+# Microsoft ships an OpenJDK the MAUI workload can use under the user profile too.
+foreach ($extra in @(
+    (Join-Path $env:LOCALAPPDATA 'Android\jdk'),
+    (Join-Path $env:USERPROFILE  '.dotnet\tools\jdk'))) {
+    if (Test-Path $extra) {
+        $jdkCandidates += $extra
+        Get-ChildItem $extra -Directory -ErrorAction SilentlyContinue |
+            ForEach-Object { $jdkCandidates += $_.FullName }
+    }
+}
+
+# Finally, resolve `java` on PATH to its real JDK home (two levels up from
+# bin\java.exe), so a JDK that's only on PATH is still considered.
+$javaOnPath = Get-Command java.exe -ErrorAction SilentlyContinue
+if ($javaOnPath) {
+    try {
+        $real = (Get-Item $javaOnPath.Source).Target
+        $exe = if ($real) { $real } else { $javaOnPath.Source }   # follow a shim/symlink
+        $home = Split-Path (Split-Path $exe -Parent) -Parent       # ...\bin\java.exe -> ...
+        if ($home -and (Test-Path (Join-Path $home 'bin\java.exe'))) { $jdkCandidates += $home }
+    } catch { }
 }
 
 # Walk candidates, probing versions. Prefer an in-range JDK; remember the best
@@ -346,19 +424,23 @@ else {
     Write-Host ''
     Write-Host "  Java SDK (JDK)  : no COMPATIBLE JDK found (need $MinJdkMajor-$MaxJdkMajor)." -ForegroundColor Yellow
     if ($rejected.Count -gt 0) {
-        Write-Host "  Found, but out of range for the Android SDK:" -ForegroundColor Yellow
+        Write-Host "  Found, but OUT OF RANGE for the Android SDK:" -ForegroundColor Yellow
         foreach ($r in $rejected) { Write-Host "    - $r" -ForegroundColor Yellow }
-        Write-Host "  A too-new JDK is the XA0030 error. Android Studio bundles a compatible" -ForegroundColor Yellow
-        Write-Host "  JBR at '...\Android\Android Studio\jbr' -- set JAVA_HOME to it and re-run," -ForegroundColor Yellow
-        Write-Host "  or install the Microsoft build of OpenJDK 21:" -ForegroundColor Yellow
+        Write-Host "  (A too-new JDK is the XA0030 error -- a newer JDK does not work here.)" -ForegroundColor Yellow
+    } else {
+        Write-Host "  No JDK was found in any of the usual locations." -ForegroundColor Yellow
     }
-    else {
-        Write-Host "  If you installed Android Studio it bundles one at" -ForegroundColor Yellow
-        Write-Host "  '...\Android\Android Studio\jbr' -- set JAVA_HOME to it and re-run," -ForegroundColor Yellow
-        Write-Host "  or install the Microsoft build of OpenJDK 21:" -ForegroundColor Yellow
-    }
-    Write-Host "  https://aka.ms/download-jdk/microsoft-jdk-21-windows-x64.msi" -ForegroundColor Yellow
-    Fail 'No compatible Java SDK (JDK) found. See the note above.'
+    Write-Host ''
+    Write-Host "  Fix it one of these ways:" -ForegroundColor Yellow
+    Write-Host "   1. Install the Microsoft build of OpenJDK 21 (simplest):" -ForegroundColor Yellow
+    Write-Host "        winget install Microsoft.OpenJDK.21" -ForegroundColor Yellow
+    Write-Host "        (or: https://aka.ms/download-jdk/microsoft-jdk-21-windows-x64.msi )" -ForegroundColor Yellow
+    Write-Host "      then re-run this script -- it will auto-detect it." -ForegroundColor Yellow
+    Write-Host "   2. If you already have a JDK $MinJdkMajor-$MaxJdkMajor somewhere, point the script at it:" -ForegroundColor Yellow
+    Write-Host "        .\build-android.ps1 -JdkHome 'C:\Path\To\jdk-21'" -ForegroundColor Yellow
+    Write-Host "   3. If Android Studio is installed, its bundled JBR works:" -ForegroundColor Yellow
+    Write-Host "        .\build-android.ps1 -JdkHome 'C:\Program Files\Android\Android Studio\jbr'" -ForegroundColor Yellow
+    Fail 'No compatible Java SDK (JDK) found. See the options above.'
 }
 
 # ----------------------------------------------------------------------------

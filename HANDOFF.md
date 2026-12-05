@@ -18,6 +18,18 @@ saw and suggests `dotnet workload install android maui` (plus the `maui-android`
 **[LESSON] detect a toolchain by the artifact that matters (the SDK pack on disk), not only by a name
 that varies across installs/SDK versions/locales; and when you must fail, print what you observed.**
 
+**JDK detection (same b64, second pass -- J's machine then failed on "no compatible JDK"):** broadened
+`build-android.ps1` candidate discovery well beyond JAVA_HOME + a couple of paths: now also JDK_HOME;
+Android Studio `jbr`/`jre` across ProgramFiles / x86 / LocalAppData / JetBrains Toolbox (incl. one level
+deep); Temurin/Zulu/Corretto/Liberica/Microsoft OpenJDK roots matched by folder-name regex (one level
+deep, Adoptium nests `jdk-21.0.x-hotspot`); `%LOCALAPPDATA%\Android\jdk`; and `java.exe` resolved off
+PATH (following a shim/symlink) to its home. Added a `-JdkHome` param (and `.bat` `jdk=<path>`) that wins,
+still version-checked (17-21 window kept -- JDK 25 genuinely fails XA0030). Failure message now gives
+three concrete fixes incl. `winget install Microsoft.OpenJDK.21`. Also fixed the cosmetic workload-report
+leak that printed header words (`Workload, Installed, Use`) -- the disk-pack branch now reports its real
+basis and the text scrape filters header words.
+**[NOTE] kept as build 64 per J's request (re-packaged, not a new build number).**
+
 validate.py: ALL 14 PASS (desktop; script change doesn't affect it).
 
 ---

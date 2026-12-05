@@ -125,6 +125,7 @@ public sealed class HelpViewModel : ViewModelBase
         new VersionEntry("0.26.0", 64, "2026-12-05", new[]
         {
             "Fixed the local Android build script (build-android.ps1/.bat) falsely reporting the MAUI workload as missing when it was installed under a different name (android / maui). It now recognises all the common workload names, falls back to checking the Android SDK pack on disk, lists what it actually found if it still can't confirm, and accepts a “skipworkload” switch to bypass the name check.",
+            "Improved the build script's Java (JDK) detection: it now searches many more locations (Android Studio's bundled JBR across install layouts, Temurin/Zulu/Corretto/Liberica, winget installs, JDK_HOME, and whatever “java” is on PATH), you can point it straight at a JDK with -JdkHome (or “jdk=<path>” via the .bat), and when it still can't find a compatible one (needs JDK 17–21) it now tells you exactly how to fix it, including the one-line winget install.",
         }),
         new VersionEntry("0.26.0", 63, "2026-12-05", new[]
         {

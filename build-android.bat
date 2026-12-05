@@ -41,6 +41,8 @@ if /i "%~1"=="skipworkload" set "PS_ARGS=!PS_ARGS! -SkipWorkloadCheck"
 REM  device=<serial> selects a specific adb target (e.g. device=emulator-5554).
 for /f "tokens=1,2 delims==" %%a in ("%~1") do (
     if /i "%%a"=="device" set "PS_ARGS=!PS_ARGS! -Device %%b"
+    REM  jdk=<path> points the build at a specific JDK home (quote if it has spaces).
+    if /i "%%a"=="jdk" set "PS_ARGS=!PS_ARGS! -JdkHome "%%b""
 )
 shift
 goto parse
