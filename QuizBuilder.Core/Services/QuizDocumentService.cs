@@ -193,6 +193,63 @@ public sealed class QuizDocumentService : IQuizDocumentService
         Raise(DocumentChangeKind.StudyCardsChanged);
     }
 
+    public void UpdateStudyCardSection(Guid cardId, string? sectionName)
+    {
+        var card = _current.StudyCards.FirstOrDefault(c => c.Id == cardId);
+        if (card is null) return;
+
+        // Normalise blank to null so "ungrouped" is represented one way only.
+        var normalized = string.IsNullOrWhiteSpace(sectionName) ? null : sectionName.Trim();
+        if (card.SectionName == normalized) return;
+
+        card.SectionName = normalized;
+        Raise(DocumentChangeKind.StudyCardsChanged);
+    }
+
+    public int GenerateStudyCardsFromQuiz(StudyCardGenerationMode mode, string? ownSectionName = null)
+    {
+        var own = string.IsNullOrWhiteSpace(ownSectionName) ? null : ownSectionName!.Trim();
+
+        var added = 0;
+        foreach (var section in _current.SectionsInDisplayOrder())
+        {
+            foreach (var question in section.Questions)
+            {
+                var front = string.IsNullOrWhiteSpace(question.Prompt)
+                    ? "(no prompt)"
+                    : question.Prompt;
+
+                // Back = the correct answer, with the author's explanation appended
+                // when there is one -- that's the material a learner drills against.
+                var back = AnswerDescriber.Describe(question);
+                if (!string.IsNullOrWhiteSpace(question.Explanation))
+                    back = string.IsNullOrWhiteSpace(back)
+                        ? question.Explanation!
+                        : back + "\n\n" + question.Explanation;
+
+                var card = new StudyCard
+                {
+                    Front = front,
+                    Back = back ?? string.Empty,
+                    SectionName = mode switch
+                    {
+                        StudyCardGenerationMode.KeepQuizSections =>
+                            string.IsNullOrWhiteSpace(section.Title) ? null : section.Title.Trim(),
+                        StudyCardGenerationMode.OwnSection => own,
+                        _ => null,   // NoSections
+                    },
+                };
+
+                _current.StudyCards.Add(card);
+                added++;
+            }
+        }
+
+        if (added > 0)
+            Raise(DocumentChangeKind.StudyCardsChanged);
+        return added;
+    }
+
     public void RemoveStudyCard(Guid cardId)
     {
         var removed = _current.StudyCards.RemoveAll(c => c.Id == cardId);

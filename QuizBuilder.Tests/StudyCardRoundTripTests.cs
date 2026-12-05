@@ -135,4 +135,21 @@ public class StudyCardRoundTripTests : System.IDisposable
         Assert.Null(fresh.GetImage(orphan));
     }
 
+    [Fact]
+    public async Task AStudyCardsSectionSurvivesSaveAndReopen()
+    {
+        var path = Path.Combine(_dir, "sections.qbx");
+
+        var doc = new QuizDocument { Title = "Grouped cards" };
+        doc.StudyCards.Add(new StudyCard { Front = "Q1", Back = "A1", SectionName = "Chapter 1" });
+        doc.StudyCards.Add(new StudyCard { Front = "Q2", Back = "A2", SectionName = null });
+
+        await _package.SaveAsync(doc, path);
+
+        var fresh = new QuizPackageService();
+        var loaded = (await fresh.LoadAsync(path)).Document;
+
+        Assert.Equal("Chapter 1", loaded.StudyCards[0].SectionName);
+        Assert.Null(loaded.StudyCards[1].SectionName);
+    }
 }

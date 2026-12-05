@@ -2,6 +2,19 @@ using QuizBuilder.Core.Models;
 
 namespace QuizBuilder.Core.Interfaces;
 
+/// <summary>How to group study cards generated from the quiz's questions.</summary>
+public enum StudyCardGenerationMode
+{
+    /// <summary>Each card keeps the title of the quiz section it came from.</summary>
+    KeepQuizSections,
+
+    /// <summary>All generated cards go into one section the user names.</summary>
+    OwnSection,
+
+    /// <summary>No sections -- a flat list.</summary>
+    NoSections,
+}
+
 public enum DocumentChangeKind
 {
     /// <summary>A different document was loaded, or a new one started.</summary>
@@ -107,6 +120,21 @@ public interface IQuizDocumentService
 
     /// <summary>Updates a study card's front/back text.</summary>
     void UpdateStudyCard(Guid cardId, string front, string back);
+
+    /// <summary>
+    /// Sets a study card's section name (null/blank = ungrouped). Separate from
+    /// the text update so the per-keystroke text no-op guard doesn't interfere.
+    /// </summary>
+    void UpdateStudyCardSection(Guid cardId, string? sectionName);
+
+    /// <summary>
+    /// Appends study cards built from the current quiz's questions (front =
+    /// prompt, back = the correct answer / explanation). <paramref name="mode"/>
+    /// chooses how they're grouped; <paramref name="ownSectionName"/> is used
+    /// only for <see cref="StudyCardGenerationMode.OwnSection"/>. Returns the
+    /// number of cards added.
+    /// </summary>
+    int GenerateStudyCardsFromQuiz(StudyCardGenerationMode mode, string? ownSectionName = null);
 
     void RemoveStudyCard(Guid cardId);
 

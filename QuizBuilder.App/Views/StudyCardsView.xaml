@@ -63,6 +63,16 @@
                         FontFamily="{DynamicResource Font.Family}"
                         FontSize="{DynamicResource Font.Size.Body}" />
 
+                <Button Content="Generate from quiz…"
+                        Click="OnGenerateFromQuizClick"
+                        IsEnabled="{Binding CanGenerateFromQuiz}"
+                        Padding="14,8"
+                        Margin="0,0,8,0"
+                        Cursor="Hand"
+                        ToolTip="Turn the quiz's questions into study cards. You choose whether to keep the quiz's sections, put them all in one section you name, or use no sections."
+                        FontFamily="{DynamicResource Font.Family}"
+                        FontSize="{DynamicResource Font.Size.Body}" />
+
                 <Button Content="+ Add card"
                         Command="{Binding AddCommand}"
                         Padding="16,8"
@@ -101,6 +111,17 @@
             <ItemsControl ItemsSource="{Binding Cards}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
+                      <StackPanel>
+                        <!-- Section header: drawn once above the first card of each
+                             section (or "Ungrouped"). -->
+                        <TextBlock Text="{Binding SectionHeader}"
+                                   Visibility="{Binding IsSectionStart, Converter={StaticResource BoolVis}}"
+                                   FontFamily="{DynamicResource Font.Family}"
+                                   FontSize="{DynamicResource Font.Size.Body}"
+                                   FontWeight="{DynamicResource Font.Weight.Bold}"
+                                   Foreground="{DynamicResource Brush.TextPrimary}"
+                                   Margin="2,8,0,6" />
+
                         <Border Background="{DynamicResource Brush.Surface}"
                                 BorderBrush="{DynamicResource Brush.Border}"
                                 BorderThickness="1"
@@ -115,6 +136,35 @@
 
                                 <!-- Front / back editors -->
                                 <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                    <!-- Number within the section + a Section field. -->
+                                    <Grid Margin="0,0,0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0"
+                                                   Text="{Binding DisplayNumber, StringFormat='Card {0}'}"
+                                                   VerticalAlignment="Center"
+                                                   FontFamily="{DynamicResource Font.Family}"
+                                                   FontSize="{DynamicResource Font.Size.Caption}"
+                                                   FontWeight="{DynamicResource Font.Weight.Bold}"
+                                                   Foreground="{DynamicResource Brush.TextSecondary}" />
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                                    HorizontalAlignment="Right">
+                                            <TextBlock Text="Section:"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,6,0"
+                                                       FontFamily="{DynamicResource Font.Family}"
+                                                       FontSize="{DynamicResource Font.Size.Caption}"
+                                                       Foreground="{DynamicResource Brush.TextSecondary}" />
+                                            <TextBox Text="{Binding SectionName, UpdateSourceTrigger=LostFocus}"
+                                                     Width="200"
+                                                     FontFamily="{DynamicResource Font.Family}"
+                                                     FontSize="{DynamicResource Font.Size.Caption}"
+                                                     ToolTip="Group this card under a section. Leave blank for Ungrouped." />
+                                        </StackPanel>
+                                    </Grid>
+
                                     <TextBlock Text="Front"
                                                FontFamily="{DynamicResource Font.Family}"
                                                FontSize="{DynamicResource Font.Size.Caption}"
@@ -248,6 +298,7 @@
                                 </StackPanel>
                             </Grid>
                         </Border>
+                      </StackPanel>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

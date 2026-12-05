@@ -34,6 +34,53 @@ public sealed class StudyCardRowViewModel : ViewModelBase
     public RelayCommand RemoveFrontImageCommand { get; }
     public RelayCommand RemoveBackImageCommand { get; }
 
+    // --- grouping + numbering (set by the parent VM's renumber pass) --------- //
+
+    private int _displayNumber;
+    /// <summary>1-based position WITHIN this card's section (resets per section).</summary>
+    public int DisplayNumber
+    {
+        get => _displayNumber;
+        set { if (_displayNumber != value) { _displayNumber = value; OnPropertyChanged(); } }
+    }
+
+    private bool _isSectionStart;
+    /// <summary>True on the first card of a section, so the view draws a header above it.</summary>
+    public bool IsSectionStart
+    {
+        get => _isSectionStart;
+        set { if (_isSectionStart != value) { _isSectionStart = value; OnPropertyChanged(); } }
+    }
+
+    private string _sectionHeader = string.Empty;
+    /// <summary>Header text shown when <see cref="IsSectionStart"/> (section name or "Ungrouped").</summary>
+    public string SectionHeader
+    {
+        get => _sectionHeader;
+        set { if (_sectionHeader != value) { _sectionHeader = value; OnPropertyChanged(); } }
+    }
+
+    /// <summary>Raised when the user edits this card's section, so the parent renumbers.</summary>
+    public Action? SectionChanged { get; set; }
+
+    /// <summary>
+    /// The card's section name (empty = ungrouped). Edited inline; the setter
+    /// persists via the document service and asks the parent to renumber/regroup.
+    /// </summary>
+    public string SectionName
+    {
+        get => _card.SectionName ?? string.Empty;
+        set
+        {
+            var normalized = string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim();
+            if ((_card.SectionName ?? string.Empty) == normalized) return;
+
+            _document.UpdateStudyCardSection(Id, normalized);
+            OnPropertyChanged();
+            SectionChanged?.Invoke();
+        }
+    }
+
     public bool HasFrontImage => !string.IsNullOrEmpty(_card.FrontImageRelativePath);
     public bool HasBackImage => !string.IsNullOrEmpty(_card.BackImageRelativePath);
 
@@ -160,12 +207,14 @@ public sealed class StudyCardsViewModel : ViewModelBase
             // edits keep the collection in step themselves, and text edits must
             // not rebuild the list mid-type.
             if (e.Kind == DocumentChangeKind.DocumentReplaced) MarkStale();
+            OnPropertyChanged(nameof(CanGenerateFromQuiz));
         };
 
         AddCommand = new RelayCommand(Add);
         RemoveCommand = new RelayCommand(p => Remove(p as StudyCardRowViewModel));
         MoveUpCommand = new RelayCommand(p => Move(p as StudyCardRowViewModel, -1));
         MoveDownCommand = new RelayCommand(p => Move(p as StudyCardRowViewModel, +1));
+        GenerateFromQuizCommand = new RelayCommand(p => GenerateFromQuiz(p as StudyCardGenerationRequest));
     }
 
     public ObservableCollection<StudyCardRowViewModel> Cards { get; }
@@ -174,6 +223,10 @@ public sealed class StudyCardsViewModel : ViewModelBase
     public RelayCommand RemoveCommand { get; }
     public RelayCommand MoveUpCommand { get; }
     public RelayCommand MoveDownCommand { get; }
+    public RelayCommand GenerateFromQuizCommand { get; }
+
+    /// <summary>True when the loaded quiz has at least one question to generate from.</summary>
+    public bool CanGenerateFromQuiz => _document.Current.QuestionCount > 0;
 
     public bool HasCards => Cards.Count > 0;
 
@@ -205,8 +258,41 @@ public sealed class StudyCardsViewModel : ViewModelBase
         foreach (var card in _document.Current.StudyCards)
             Cards.Add(NewRow(card));
 
+        Renumber();
         OnPropertyChanged(nameof(HasCards));
+        OnPropertyChanged(nameof(CanGenerateFromQuiz));
         RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    /// <summary>
+    /// Walks the cards in document order, grouping consecutive cards by section
+    /// and numbering 1..n within each group (reset per group). A header is flagged
+    /// on the first card of each run. Cards keep document order, so a section's
+    /// cards should sit together -- generation appends them grouped, and the move
+    /// buttons let the user tidy any that don't. A blank/absent section name is
+    /// shown as "Ungrouped". Mirrors tools/port/study_card_sections_port.py.
+    /// </summary>
+    private void Renumber()
+    {
+        string? prevKey = null;
+        var first = true;
+        var n = 0;
+
+        foreach (var row in Cards)
+        {
+            var key = string.IsNullOrWhiteSpace(row.SectionName) ? null : row.SectionName.Trim();
+            var newGroup = first || key != prevKey;
+
+            if (newGroup) n = 0;
+            n++;
+
+            row.DisplayNumber = n;
+            row.IsSectionStart = newGroup;
+            row.SectionHeader = newGroup ? (key ?? "Ungrouped") : string.Empty;
+
+            prevKey = key;
+            first = false;
+        }
     }
 
     private void Add()
@@ -216,17 +302,41 @@ public sealed class StudyCardsViewModel : ViewModelBase
 
         Cards.Add(NewRow(card));
 
+        Renumber();
         OnPropertyChanged(nameof(HasCards));
         RelayCommand.RaiseCanExecuteChanged();
+    }
+
+    /// <summary>
+    /// Appends cards generated from the quiz's questions, grouped per the chosen
+    /// mode, then reloads the list so the new cards appear grouped and numbered.
+    /// </summary>
+    private void GenerateFromQuiz(StudyCardGenerationRequest? request)
+    {
+        if (request is null) return;
+        if (_document.Current.QuestionCount == 0) return;
+
+        _undo.CaptureBeforeChange("Generate study cards from quiz");
+        var added = _document.GenerateStudyCardsFromQuiz(request.Mode, request.OwnSectionName);
+        if (added == 0) return;
+
+        // Generation mutated the document's card list directly, so rebuild our
+        // rows from it (Reload also renumbers).
+        Reload();
     }
 
     /// <summary>
     /// Builds a row with its undo hook attached. Rows are created in more than
     /// one place, and a row built without the hook silently loses undo for its
     /// images -- so construction goes through here rather than being repeated.
+    /// A section edit on any row triggers a renumber/regroup pass.
     /// </summary>
     private StudyCardRowViewModel NewRow(StudyCard card) =>
-        new(_document, _images, card) { CaptureBeforeChange = _undo.CaptureBeforeChange };
+        new(_document, _images, card)
+        {
+            CaptureBeforeChange = _undo.CaptureBeforeChange,
+            SectionChanged = Renumber,
+        };
 
     private void Remove(StudyCardRowViewModel? row)
     {
@@ -236,6 +346,7 @@ public sealed class StudyCardsViewModel : ViewModelBase
         _document.RemoveStudyCard(row.Id);
         Cards.Remove(row);
 
+        Renumber();
         OnPropertyChanged(nameof(HasCards));
         RelayCommand.RaiseCanExecuteChanged();
     }
@@ -252,5 +363,16 @@ public sealed class StudyCardsViewModel : ViewModelBase
         _undo.CaptureBeforeChange("Move study card");
         _document.MoveStudyCard(row.Id, target);
         Cards.Move(index, target);
+        Renumber();
     }
+}
+
+/// <summary>
+/// Parameter for the generate-from-quiz command: the grouping mode and, for
+/// <see cref="StudyCardGenerationMode.OwnSection"/>, the section name to use.
+/// </summary>
+public sealed class StudyCardGenerationRequest
+{
+    public StudyCardGenerationMode Mode { get; init; }
+    public string? OwnSectionName { get; init; }
 }

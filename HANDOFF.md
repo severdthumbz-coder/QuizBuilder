@@ -1,9 +1,45 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 61 (stage `quizbuilder-explanations-reach`)
-**Deliverable:** `QuizBuilder v0.26.0.61.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b61 fixes the explanation-entry bug J reported and makes explanations reach every
-take/review surface (past attempts, Android player, exported web quiz). Builds on b60's feature.**
+**Last shipped:** v0.26.0 build 62 (stage `quizbuilder-studycard-sections`)
+**Deliverable:** `QuizBuilder v0.26.0.62.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b62 adds section grouping + per-section numbering to Study Cards, plus a
+"Generate from quiz" action with a 3-way grouping choice (J-requested).**
+
+**Study-card sections (model + service):**
+- `StudyCard.SectionName` (new, nullable, no default -> file-format safe; carried by JSON so undo
+  snapshots and .qbx round-trip it for free). A NAME, not a quiz-section id, so grouping is
+  independent of the quiz's sections (survives quiz edits/section deletes).
+- `QuizDocumentService.UpdateStudyCardSection(id, name?)` (normalises blank->null) and
+  `GenerateStudyCardsFromQuiz(mode, ownName?)` returning the count added. Back text =
+  `AnswerDescriber.Describe(q)` + the explanation when present. Appends, never replaces.
+- `StudyCardGenerationMode` enum: KeepQuizSections / OwnSection / NoSections (in IQuizDocumentService.cs).
+
+**UI (`StudyCardsViewModel` + `StudyCardsView.xaml`):**
+- Row gains `DisplayNumber` (1-based WITHIN section), `IsSectionStart`, `SectionHeader`, and an
+  editable `SectionName`. Parent `Renumber()` walks `Cards` in document order, starts a new group
+  (reset numbering, flag header) whenever the section key changes; blank/absent -> "Ungrouped".
+  Called after reload/add/remove/move/section-edit. Mirrors
+  `tools/port/study_card_sections_port.py` (16 checks).
+- `GenerateFromQuizCommand` + `StudyCardGenerationRequest` {Mode, OwnSectionName}.
+  `CanGenerateFromQuiz` = quiz has questions.
+- New `GenerateCardsDialog` (themed Window, radio options + conditional "own name" box). The
+  Section box uses `UpdateSourceTrigger=LostFocus` ON PURPOSE (regroup per-keystroke would be
+  jarring) -- this is NOT the check-[14] case, which scopes only QuestionEditorTemplates.xaml.
+- Grouping is by CONSECUTIVE run in document order, so a section's cards must sit together; generation
+  appends them grouped, and the existing move buttons let the user tidy. (Didn't force a sort on every
+  section edit -- that would fight the move feature. If users ask, add an optional "group together" sort.)
+
+**Unaffected by design:** FlashDeck/Flash Cards tab reads only Front/Back/images.
+
+Tests (b62): `StudyCardMutationTests` +7 (section normalise, 3 generate modes, append-not-replace,
+empty-quiz no-op); `StudyCardRoundTripTests.AStudyCardsSectionSurvivesSaveAndReopen`.
+Port `study_card_sections_port.py`.
+
+validate.py: ALL 14 PASS.
+
+---
+
+### Earlier status (b61): fixed the explanation-entry bug and made explanations reach every take/review surface (past attempts, Android player, exported web quiz).
 
 1. **BUG FIX — explanation text lost on question switch.** b60 shipped the editor field with
    `UpdateSourceTrigger=LostFocus`; switching questions tears the template down before LostFocus

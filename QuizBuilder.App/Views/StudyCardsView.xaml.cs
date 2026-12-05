@@ -72,6 +72,19 @@ public partial class StudyCardsView : UserControl
         window.ShowDialog();
     }
 
+    /// <summary>
+    /// Asks how to group cards generated from the quiz, then runs the VM command.
+    /// Generated cards are APPENDED, so existing hand-authored cards are kept.
+    /// </summary>
+    private void OnGenerateFromQuizClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new GenerateCardsDialog { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+
+        if (_viewModel.GenerateFromQuizCommand.CanExecute(dialog.Result))
+            _viewModel.GenerateFromQuizCommand.Execute(dialog.Result);
+    }
+
     // The Tag carries the row the button belongs to, so one dialog helper serves
     // every card without wiring a command parameter through the template.
     private void OnAddFrontImageClick(object sender, RoutedEventArgs e)

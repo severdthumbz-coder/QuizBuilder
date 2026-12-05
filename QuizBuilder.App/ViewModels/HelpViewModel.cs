@@ -122,6 +122,11 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 62, "2026-12-05", new[]
+        {
+            "Study cards can now be organised into sections. Each card has a \"Section\" box; cards are grouped under section headings in the list and numbered within each section (like the question numbering). Leave the box blank to keep a card ungrouped.",
+            "New \"Generate from quiz…\" button on the Study Cards tab turns your quiz questions into study cards (prompt on the front, answer on the back). You choose how to group them: keep the quiz's own sections, put them all in one section you name, or use no sections. Generated cards are added to any you've already made, never replacing them.",
+        }),
         new VersionEntry("0.26.0", 61, "2026-12-05", new[]
         {
             "Fixed: text typed into a question's \"Answer explanation\" could disappear if you clicked another question before clicking away from the box first. It now saves as you type, like the question text does. (The same fix already covered Hint.)",

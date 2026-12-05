@@ -423,6 +423,16 @@ public sealed class StudyCard
 
     /// <summary>Optional image on the back, package-relative.</summary>
     public string? BackImageRelativePath { get; set; }
+
+    /// <summary>
+    /// Optional study-card section this card belongs to, by NAME (not a quiz
+    /// section id). A name keeps card grouping independent of the quiz's own
+    /// sections -- cards stay grouped even if the quiz is edited or a section is
+    /// deleted, and generating cards from a quiz simply copies the section title.
+    /// Null or blank means the card is ungrouped. Nullable with no default so a
+    /// card written before this field existed loads fine (ungrouped).
+    /// </summary>
+    public string? SectionName { get; set; }
 }
 
 public sealed class QuizDocument
