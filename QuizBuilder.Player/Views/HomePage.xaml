@@ -8,10 +8,21 @@
     x:DataType="vm:HomeViewModel"
     Title="Your quiz">
 
+    <!-- Root grid so the guided-tour overlay can sit above the scrolling content. -->
+    <Grid>
     <ScrollView>
         <VerticalStackLayout Padding="20" Spacing="16" MaximumWidthRequest="560" HorizontalOptions="Center">
 
-            <Label Text="{Binding WelcomeLine}" Style="{StaticResource Muted}" IsVisible="{Binding WelcomeLine, Converter={StaticResource NotEmpty}}" />
+            <Grid ColumnDefinitions="*,Auto">
+                <Label Grid.Column="0" Text="{Binding WelcomeLine}" Style="{StaticResource Muted}"
+                       VerticalOptions="Center"
+                       IsVisible="{Binding WelcomeLine, Converter={StaticResource NotEmpty}}" />
+                <Button Grid.Column="1" Text="Tour"
+                        Style="{StaticResource SecondaryButton}"
+                        Padding="12,4"
+                        Command="{Binding ShowTourCommand}"
+                        SemanticProperties.Description="Replay the guided tour" />
+            </Grid>
 
             <!-- Import card -->
             <Border Style="{StaticResource Card}">
@@ -128,4 +139,36 @@
 
         </VerticalStackLayout>
     </ScrollView>
+
+    <!-- Guided tour overlay: a dimmed scrim with a single step card. Sits above
+         the page content and swallows taps on the scrim so the page can't be
+         used underneath it. -->
+    <Grid IsVisible="{Binding Tour.IsVisible}"
+          BackgroundColor="#A6000000">
+        <Border Style="{StaticResource Card}"
+                VerticalOptions="Center" HorizontalOptions="Center"
+                Margin="24" MaximumWidthRequest="420">
+            <VerticalStackLayout Spacing="14" Padding="4">
+
+                <Label Text="{Binding Tour.Position}" Style="{StaticResource Muted}" FontSize="12" />
+
+                <Label Text="{Binding Tour.CurrentStep.Title}" Style="{StaticResource Title}" />
+                <Label Text="{Binding Tour.CurrentStep.Body}" Style="{StaticResource Body}" />
+
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,8,0,0">
+                    <Button Grid.Column="0" Text="Skip"
+                            Style="{StaticResource SecondaryButton}"
+                            Command="{Binding Tour.SkipCommand}" />
+                    <Button Grid.Column="2" Text="Back"
+                            Style="{StaticResource SecondaryButton}"
+                            Command="{Binding Tour.BackCommand}"
+                            IsVisible="{Binding Tour.IsFirst, Converter={StaticResource InverseBool}}" />
+                    <Button Grid.Column="3" Text="{Binding Tour.NextLabel}"
+                            Style="{StaticResource PrimaryButton}"
+                            Command="{Binding Tour.NextCommand}" />
+                </Grid>
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
+    </Grid>
 </ContentPage>

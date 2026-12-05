@@ -59,11 +59,12 @@ jobs:
           -p:PublishSingleFile=true
 
   # The MAUI Android player. Gated like the desktop app so a mobile compile
-  # break is caught on push instead of only when the maintainer builds locally.
-  # Runs on Windows because the Android MAUI workload does not install cleanly
-  # on the Linux runner. This is a Debug build on purpose: the goal is "does it
-  # still compile", not producing a signed, distributable artifact -- so no
-  # keystore secret is needed and the job stays self-contained.
+  # break is caught on push. Runs on Windows because the Android MAUI workload
+  # does not install cleanly on the Linux runner. Produces a sideloadable Debug
+  # APK (signed with the auto-generated Android debug key -- no keystore secret
+  # needed) and uploads it as a build artifact so the player can be installed on
+  # a device straight from the CI run. A Debug APK is fine for personal/testing
+  # sideloading; a Play-Store build would need a real keystore and -c Release.
   android-build:
     runs-on: windows-latest
     needs: core-tests
@@ -95,14 +96,44 @@ jobs:
       - name: Restore
         run: dotnet restore QuizBuilder.Player/QuizBuilder.Player.csproj
 
-      # Debug build, no signing. Compiling the player also compiles Core through
-      # its project reference, so a break in either surfaces here.
-      - name: Build Android (Debug)
+      # publish (not build) so the Android packaging target runs and emits a
+      # signed .apk. -p:AndroidPackageFormat=apk forces an APK (sideloadable)
+      # rather than an .aab (store bundle). The debug keystore is generated
+      # automatically, so this needs no secrets. Compiling the player also
+      # compiles Core through its project reference, so a break in either
+      # surfaces here.
+      - name: Publish Android APK (Debug, debug-signed)
         run: >
-          dotnet build QuizBuilder.Player/QuizBuilder.Player.csproj
+          dotnet publish QuizBuilder.Player/QuizBuilder.Player.csproj
           --configuration Debug
           -f net10.0-android
           --no-restore
+          -p:AndroidPackageFormat=apk
+
+      # Collect the signed APK(s) into one folder for a clean artifact. The
+      # exact output path varies by SDK version, so search for the signed apk
+      # rather than hardcoding bin/Debug/net10.0-android/.
+      - name: Collect APK
+        shell: pwsh
+        run: |
+          $apk = Get-ChildItem -Path QuizBuilder.Player -Recurse -Filter *-Signed.apk |
+                 Select-Object -First 1
+          if (-not $apk) {
+            # Fall back to any apk if the -Signed suffix changes in a future SDK.
+            $apk = Get-ChildItem -Path QuizBuilder.Player -Recurse -Filter *.apk |
+                   Where-Object { $_.FullName -match 'bin' } | Select-Object -First 1
+          }
+          if (-not $apk) { throw "No APK produced by the Android publish step." }
+          New-Item -ItemType Directory -Force -Path artifact-apk | Out-Null
+          Copy-Item $apk.FullName -Destination "artifact-apk/QuizBuilderPlayer.apk"
+          Write-Host "Collected: $($apk.FullName)"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: quizbuilder-player-apk
+          path: artifact-apk/QuizBuilderPlayer.apk
+          if-no-files-found: error
 
   # iOS build verification. Runs on a macOS runner because Apple's toolchain is
   # macOS-only — this is the ONE place iOS actually compiles, so it's our only

@@ -122,6 +122,11 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 63, "2026-12-05", new[]
+        {
+            "The Android player now has a guided tour. On first launch it walks you through opening a quiz, taking it, studying with flash cards and spaced repetition, and reviewing your history — and you can replay it any time from the “Tour” button on the home screen.",
+            "The Android app is now built into an installable APK by the automated build, so it can be put on a device straight from a build run (debug-signed, for sideloading/testing).",
+        }),
         new VersionEntry("0.26.0", 62, "2026-12-05", new[]
         {
             "Study cards can now be organised into sections. Each card has a \"Section\" box; cards are grouped under section headings in the list and numbered within each section (like the question numbering). Leave the box blank to keep a card ungrouped.",

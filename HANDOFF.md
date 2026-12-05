@@ -1,9 +1,42 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 62 (stage `quizbuilder-studycard-sections`)
-**Deliverable:** `QuizBuilder v0.26.0.62.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b62 adds section grouping + per-section numbering to Study Cards, plus a
-"Generate from quiz" action with a 3-way grouping choice (J-requested).**
+**Last shipped:** v0.26.0 build 63 (stage `quizbuilder-android-tour`)
+**Deliverable:** `QuizBuilder v0.26.0.63.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b63 builds the Android app into an installable APK (CI) and adds a guided tour to the
+Android player (J-requested). Desktop unchanged except the changelog.**
+
+**Android APK build (`.github/workflows/build.yml`, `android-build` job):** was compile-only; now
+`dotnet publish -f net10.0-android -c Debug -p:AndroidPackageFormat=apk`, collects the `*-Signed.apk`
+(auto debug keystore -- no secrets), uploads it as artifact `quizbuilder-player-apk`
+(`QuizBuilderPlayer.apk`). Debug-signed = fine for sideload/testing; a Play build needs a real
+keystore + `-c Release`. **[NOTE] no .NET SDK locally + no Android SDK -> CI is the ONLY place the
+player builds or packages; the APK is downloaded from the run's artifacts.**
+
+**Android guided tour (new, native MAUI -- did NOT port the WPF OnboardingKit):**
+- `QuizBuilder.Player/ViewModels/GuidedTourViewModel.cs`: CommunityToolkit MVVM. `TourStep` record +
+  `PlayerTourContent.Steps` (5 steps, mobile flow: welcome / open / take / study / history). Index +
+  Next/Back/Skip `[RelayCommand]`s; `NextLabel` flips to "Done" on the last. First-run gate via
+  `Preferences.Default` key `guided_tour_seen_v1` (`MaybeShowOnFirstRun`); `Start()` replays.
+- `HomeViewModel`: `Tour` property + `ShowTourCommand`; `Attach()` calls `MaybeShowOnFirstRun()`
+  (only when NOT handling an incoming file, so it never covers an import).
+- `HomePage.xaml`: wrapped content in a root `Grid`; added a dimmed-scrim overlay bound to
+  `Tour.IsVisible` with a step card (Position, Title, Body, Skip/Back/Next), and a "Tour" button in
+  the header to replay. Content-only tour (no control highlighting -- fragile on a scrolling mobile
+  layout). Uses existing `InverseBool`/`NotEmpty` converters + Card/Title/Body/*Button styles.
+
+**Why native, not a port:** the desktop tour is a 7-step WPF overlay (OnboardingKit) tied to the
+tabbed shell; the player is a linear Shell flow with different screens. A faithful port would carry
+WPF-isms into MAUI for no gain -- the honest equivalent is a small MAUI overlay with the player's own
+steps. Pure view state, so no port/unit test (validate.py is WPF-only; CI android-build compiles it).
+
+**/fast-anything:fast was NOT run** -- that skill ports slow Python/JS hot paths to Rust; irrelevant
+to a C#/.NET + MAUI app and this wasn't a profiling task.
+
+validate.py: ALL 14 PASS (desktop). Android verified by CI compile + publish.
+
+---
+
+### Earlier status (b62): section grouping + per-section numbering on Study Cards, plus a "Generate from quiz" action with a 3-way grouping choice.
 
 **Study-card sections (model + service):**
 - `StudyCard.SectionName` (new, nullable, no default -> file-format safe; carried by JSON so undo

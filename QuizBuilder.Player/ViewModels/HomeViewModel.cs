@@ -27,6 +27,16 @@ public partial class HomeViewModel : ObservableObject
     }
 
     /// <summary>
+    /// The first-run guided tour overlay. Lives on the home VM because the home
+    /// screen is the hub the tour describes and the one place it's shown/replayed.
+    /// </summary>
+    public GuidedTourViewModel Tour { get; } = new();
+
+    /// <summary>Replays the guided tour on demand (button on the home screen).</summary>
+    [RelayCommand]
+    private void ShowTour() => Tour.Start();
+
+    /// <summary>
     /// Called when the home page appears. Subscribes to OS file-open events and
     /// drains any file that arrived during a cold start before this screen was
     /// listening. Paired with <see cref="Detach"/> so exactly one live home VM
@@ -42,6 +52,11 @@ public partial class HomeViewModel : ObservableObject
         var pending = IncomingFileHandler.TakePending();
         if (pending is not null)
             _ = ImportUriAsync(pending);
+
+        // First launch only; no-ops thereafter. Not shown while handling an
+        // incoming file so the tour never covers an import in progress.
+        if (pending is null)
+            Tour.MaybeShowOnFirstRun();
     }
 
     public void Detach() => IncomingFileHandler.FileOffered -= OnFileOffered;
