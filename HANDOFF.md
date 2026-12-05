@@ -1,9 +1,28 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 63 (stage `quizbuilder-android-tour`)
-**Deliverable:** `QuizBuilder v0.26.0.63.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b63 builds the Android app into an installable APK (CI) and adds a guided tour to the
-Android player (J-requested). Desktop unchanged except the changelog.**
+**Last shipped:** v0.26.0 build 64 (stage `quizbuilder-android-build-fix`)
+**Deliverable:** `QuizBuilder v0.26.0.64.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b64 fixes the LOCAL Android build script's false "MAUI workload not installed" error
+(J hit it). Script-only; no app code change.**
+
+**The bug:** `build-android.ps1`'s workload check only accepted ids `maui-android`/`maui`/`maui-mobile`
+(JSON) and a narrow text pattern. On J's machine the workload is installed as `android` (and/or `maui`),
+which the modern SDK lists plainly -- so the check failed on a machine that was actually ready.
+**The fix:** accept `android`/`maui`/`maui-android`/`maui-mobile`; match an id at the START of any list
+row (`(?im)^\s*(android|maui|...)\b`, validated against sample outputs); if the name check is still
+inconclusive, probe the Android SDK **pack on disk**
+(`%ProgramFiles%\dotnet\packs\Microsoft.Android.Sdk.Windows`) and proceed if present -- the build
+verifies the real tooling anyway; on genuine failure, the message now PRINTS the installed workloads it
+saw and suggests `dotnet workload install android maui` (plus the `maui-android` alt). Added
+`-SkipWorkloadCheck` passthrough to the .bat as `skipworkload`.
+**[LESSON] detect a toolchain by the artifact that matters (the SDK pack on disk), not only by a name
+that varies across installs/SDK versions/locales; and when you must fail, print what you observed.**
+
+validate.py: ALL 14 PASS (desktop; script change doesn't affect it).
+
+---
+
+### Earlier status (b63): built the Android app into an installable APK (CI) and added a guided tour to the Android player.
 
 **Android APK build (`.github/workflows/build.yml`, `android-build` job):** was compile-only; now
 `dotnet publish -f net10.0-android -c Debug -p:AndroidPackageFormat=apk`, collects the `*-Signed.apk`

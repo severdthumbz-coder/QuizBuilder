@@ -122,6 +122,10 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 64, "2026-12-05", new[]
+        {
+            "Fixed the local Android build script (build-android.ps1/.bat) falsely reporting the MAUI workload as missing when it was installed under a different name (android / maui). It now recognises all the common workload names, falls back to checking the Android SDK pack on disk, lists what it actually found if it still can't confirm, and accepts a “skipworkload” switch to bypass the name check.",
+        }),
         new VersionEntry("0.26.0", 63, "2026-12-05", new[]
         {
             "The Android player now has a guided tour. On first launch it walks you through opening a quiz, taking it, studying with flash cards and spaced repetition, and reviewing your history — and you can replay it any time from the “Tour” button on the home screen.",

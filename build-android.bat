@@ -13,8 +13,12 @@ REM    build-android.bat launch device=emulator-5554   ...on a specific device
 REM    build-android.bat release install Release, then adb-install the APK
 REM    build-android.bat clean           Clean first, then Debug build
 REM
-REM  Any of: release | install | launch | clean | nocore | device=<serial>  may
-REM  be combined in any order. 'launch' implies 'install'. 'device=<serial>'
+REM    build-android.bat skipworkload    bypass the workload NAME check (use if
+REM                                      the workload is installed but mis-detected)
+REM
+REM  Any of: release | install | launch | clean | nocore | skipworkload |
+REM  device=<serial>  may be combined in any order. 'launch' implies 'install'.
+REM  'device=<serial>'
 REM  targets one adb device (needed when more than one is connected).
 REM  Release signing is picked up from the QB_KEYSTORE* environment variables
 REM  (see build-android.ps1 for the full list).
@@ -33,6 +37,7 @@ if /i "%~1"=="install" set "PS_ARGS=!PS_ARGS! -Install"
 if /i "%~1"=="launch"  set "PS_ARGS=!PS_ARGS! -Launch"
 if /i "%~1"=="clean"   set "PS_ARGS=!PS_ARGS! -Clean"
 if /i "%~1"=="nocore"  set "PS_ARGS=!PS_ARGS! -NoBuildCore"
+if /i "%~1"=="skipworkload" set "PS_ARGS=!PS_ARGS! -SkipWorkloadCheck"
 REM  device=<serial> selects a specific adb target (e.g. device=emulator-5554).
 for /f "tokens=1,2 delims==" %%a in ("%~1") do (
     if /i "%%a"=="device" set "PS_ARGS=!PS_ARGS! -Device %%b"

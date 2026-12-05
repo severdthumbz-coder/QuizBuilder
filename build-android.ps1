@@ -36,7 +36,8 @@
 
   REQUIREMENTS
     - .NET 10 SDK (MAUI 10 ships with .NET 10)
-    - The MAUI Android workload: dotnet workload install maui-android
+    - The Android MAUI workload: dotnet workload install android maui
+      (some setups expose it as a single id: dotnet workload install maui-android)
     - A JDK + Android SDK (the workload's acquisition can install these)
 ================================================================================
 #>
@@ -97,53 +98,101 @@ Write-Host "  .NET SDK        : $sdkVersion"
 # right after a successful install). We check the JSON 'installed' list, and if
 # that call fails for any reason we fall back to a permissive text scan rather
 # than blocking a machine that genuinely has the workload.
+# The Android build needs the Android MAUI workload. Detecting it by name is
+# genuinely fiddly: depending on how it was installed and the SDK version, the
+# installed list can read `android`, `maui`, `maui-android`, `maui-mobile`, or a
+# versioned/aliased form -- and a prior false "not installed" here blocked a
+# machine that actually had it. So we accept any of those names, and if the name
+# check is inconclusive we fall back to the fact that actually matters: is the
+# Android build pack present on disk? If MSBuild can find the Android SDK pack,
+# the workload is effectively there regardless of what the list calls it.
+# $workloadReport is shown in the failure message so a real miss is diagnosable.
 $hasWorkload = $false
+$workloadReport = ''
+
+# Any of these tokens in an installed-workload id means we're good.
+$wanted = @('android', 'maui', 'maui-android', 'maui-mobile')
+
 if ($SkipWorkloadCheck) {
     Write-Host "  MAUI workload   : check skipped (-SkipWorkloadCheck)"
     $hasWorkload = $true
 }
+
+# (1) machine-readable JSON: the installed ids as an array.
 if (-not $hasWorkload) {
     try {
         $mr = & dotnet workload list --machine-readable 2>$null | Out-String
-        # The JSON blob is formatted amid other text; grab the outermost braces.
-        $start = $mr.IndexOf('{')
-        $end   = $mr.LastIndexOf('}')
+        $start = $mr.IndexOf('{'); $end = $mr.LastIndexOf('}')
         if ($start -ge 0 -and $end -gt $start) {
             $json = $mr.Substring($start, $end - $start + 1) | ConvertFrom-Json
-            if ($json.installed -and ($json.installed -contains 'maui-android' -or
-                                      $json.installed -contains 'maui' -or
-                                      $json.installed -contains 'maui-mobile')) {
-                $hasWorkload = $true
+            if ($json.installed) {
+                $workloadReport = ($json.installed -join ', ')
+                foreach ($id in $json.installed) {
+                    if ($wanted -contains $id) { $hasWorkload = $true; break }
+                }
             }
         }
     }
-    catch {
-        # JSON path unavailable; fall through to the text scan below.
+    catch { }
+}
+
+# (2) plain-text list: match a workload id at the start of a row (the first
+# column), so 'android', 'maui', etc. are caught however the table is localised.
+if (-not $hasWorkload) {
+    $listText = (& dotnet workload list 2>$null | Out-String)
+    if ($listText) {
+        if (-not $workloadReport) {
+            # Pull the id column from each data row for the diagnostic report.
+            $ids = @()
+            foreach ($line in ($listText -split "`r?`n")) {
+                if ($line -match '^\s*([a-z][a-z0-9.\-]+)\s') { $ids += $Matches[1] }
+            }
+            $workloadReport = ($ids | Select-Object -Unique) -join ', '
+        }
+        if ($listText -match '(?im)^\s*(android|maui|maui-android|maui-mobile)\b') {
+            $hasWorkload = $true
+        }
     }
 }
 
+# (3) last resort: the name check was inconclusive, so look for the Android SDK
+# pack on disk. If it's installed, the build will work no matter what the list
+# said -- better to proceed than to block a working machine on a naming quirk.
 if (-not $hasWorkload) {
-    # Fallback: scan the plain list text, joined to a single string so -match
-    # sees one blob rather than an array of lines.
-    $listText = (& dotnet workload list 2>$null | Out-String)
-    if ($listText -match 'maui-android' -or $listText -match 'maui-mobile' -or
-        $listText -match '(?m)^\s*maui\s') {
-        $hasWorkload = $true
+    $packRoots = @(
+        (Join-Path $env:ProgramFiles 'dotnet\packs\Microsoft.Android.Sdk.Windows'),
+        (Join-Path $env:ProgramFiles 'dotnet\packs\Microsoft.Android.Sdk')
+    )
+    foreach ($pr in $packRoots) {
+        if ((Test-Path $pr) -and (Get-ChildItem $pr -Directory -ErrorAction SilentlyContinue)) {
+            $hasWorkload = $true
+            Write-Host "  MAUI workload   : name check inconclusive, but the Android SDK pack" -ForegroundColor Yellow
+            Write-Host "                    is installed -- proceeding." -ForegroundColor Yellow
+            break
+        }
     }
 }
 
 if (-not $hasWorkload) {
     Fail @"
-The MAUI Android workload does not appear to be installed.
-Install it with:
+The Android MAUI workload does not appear to be installed.
+Install it (an elevated / admin shell is usually needed) with EITHER:
+    dotnet workload install android maui
+  or, on some setups:
     dotnet workload install maui-android
-(You may need an elevated / admin shell.)
 
-If you just installed it and still see this, run 'dotnet workload list' by hand
-to confirm; you can also re-run this script with -SkipWorkloadCheck to bypass.
+Installed workloads this script saw: $(if ($workloadReport) { $workloadReport } else { '(none reported)' })
+
+If 'dotnet workload list' shows an Android/MAUI workload but you still see this,
+it's a naming mismatch, not a missing install -- re-run with -SkipWorkloadCheck
+to bypass the name check (the build itself will still verify the real tooling).
 "@
 }
-Write-Host "  MAUI workload   : present"
+if (-not $SkipWorkloadCheck -and $hasWorkload -and $workloadReport) {
+    Write-Host "  MAUI workload   : present ($workloadReport)"
+} elseif (-not $SkipWorkloadCheck) {
+    Write-Host "  MAUI workload   : present"
+}
 Write-Host "  Configuration   : $Configuration"
 Write-Host "  Target framework: $Framework"
 
