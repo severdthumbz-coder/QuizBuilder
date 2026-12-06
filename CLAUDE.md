@@ -75,6 +75,12 @@ can't be run here; validate.py + review + the ports are the local safety net. CI
   only has the record) and reopened attempts couldn't show them. Capturing into the record in
   `AttemptRecordBuilder` is what unlocked Player + web export. When adding author content, ask: does
   every take/review surface that reads from storage (not the live doc) get it?
+- **In the PowerShell build scripts, a native tool that writes to stderr ON SUCCESS will
+  throw under `$ErrorActionPreference='Stop'`.** `java -version`, and many CLIs, print to stderr
+  normally; under `Stop`, `& tool 2>&1` raises a terminating NativeCommandError. Probing the JDK
+  this way made the script report "no compatible JDK" with three valid ones installed. Wrap such a
+  probe in `$ErrorActionPreference='Continue'` (restore it after), and prefer a non-launching
+  fallback (read the JDK `release` file / folder name) so detection never hinges on the launch.
 - **Never size-check an untrusted zip entry by `entry.Length`** — it's the archive's
   self-declared size and can lie (zip bomb). Bound the bytes actually read with
   `AtomicFile.CopyBoundedAsync` (or the equivalent). Applies to `.qbx` and `.xlsx`.

@@ -124,13 +124,20 @@
                                                                Margin="0,2,8,0" />
                                                 </StackPanel>
 
-                                                <!-- Suggestion picker -->
+                                                <!-- Suggestion picker / manual correction.
+                                                     Editable: pick a suggestion from the
+                                                     drop-down, or type your own fix (e.g.
+                                                     when none of the suggestions is right).
+                                                     Text drives Correction, updated per
+                                                     keystroke so Replace enables as you type. -->
                                                 <ComboBox Grid.Column="1"
-                                                          Width="150"
+                                                          Width="170"
                                                           VerticalAlignment="Center"
+                                                          IsEditable="True"
                                                           ItemsSource="{Binding Suggestions}"
                                                           SelectedItem="{Binding SelectedSuggestion}"
-                                                          IsEnabled="{Binding HasSuggestions}" />
+                                                          Text="{Binding Correction, UpdateSourceTrigger=PropertyChanged}"
+                                                          ToolTip="Pick a suggestion or type your own correction, then Replace" />
 
                                                 <Button Grid.Column="2"
                                                         Content="Replace"

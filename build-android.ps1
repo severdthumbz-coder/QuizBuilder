@@ -61,6 +61,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Bump when this script changes in a way worth confirming on the user's machine.
+# Printed up front so a stale copy (a separate Builds\ checkout, say) is obvious.
+$ScriptVersion = 'b64.4 (JDK-probe fix + workload-error hints)'
+
 # Run from the script's own directory so it works from anywhere.
 Set-Location -Path $PSScriptRoot
 
@@ -87,6 +91,7 @@ function Fail([string]$text) {
 #  Toolchain checks -- clear messages beat cryptic MSBuild failures.
 # ----------------------------------------------------------------------------
 Write-Stage 'Checking the toolchain'
+Write-Host "  Build script    : $ScriptVersion"
 
 $dotnet = Get-Command dotnet -ErrorAction SilentlyContinue
 if (-not $dotnet) {
@@ -295,20 +300,57 @@ $MinJdkMajor = 17
 $MaxJdkMajor = 21
 
 # Returns the JDK major version for a JDK home, or $null if it cannot be read.
+#
+# IMPORTANT: `java -version` writes to STDERR, and this script runs under
+# $ErrorActionPreference='Stop'. Under 'Stop', a native command writing to stderr
+# raises a TERMINATING NativeCommandError -- so the obvious `& java -version 2>&1`
+# throws, the catch returns $null for EVERY jdk, and the script wrongly concludes
+# "no compatible JDK" even with several installed (exactly the bug J hit). We must
+# force ErrorActionPreference to Continue around the call, and we also keep a
+# fallback that reads the major version from the release file / folder name so a
+# probe never depends solely on launching java.
 function Get-JdkMajor([string]$jdkHome) {
+    if (-not $jdkHome) { return $null }
     $javaExe = Join-Path $jdkHome 'bin\java.exe'
-    if (-not (Test-Path $javaExe)) { return $null }
-    try {
-        # `java -version` writes to stderr; capture both streams.
-        $out = & $javaExe '-version' 2>&1 | Out-String
-    } catch { return $null }
-    # Matches: version "21.0.2"  OR  version "1.8.0_301" (old scheme).
-    if ($out -match 'version "(\d+)(?:\.(\d+))?') {
-        $a = [int]$Matches[1]
-        # Legacy 1.x naming: "1.8" means 8.
-        if ($a -eq 1 -and $Matches[2]) { return [int]$Matches[2] }
-        return $a
+
+    # 1) Preferred: ask java itself, but neutralise the stderr-as-error trap.
+    if (Test-Path $javaExe) {
+        $out = ''
+        try {
+            $old = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            # Merge stderr into stdout at the native level; 2>&1 here no longer
+            # terminates because EAP is Continue for the duration of this call.
+            $out = (& $javaExe '-version' 2>&1 | Out-String)
+            $ErrorActionPreference = $old
+        } catch {
+            $ErrorActionPreference = $old
+            $out = ''
+        }
+        if ($out -match 'version "(\d+)(?:\.(\d+))?') {
+            $a = [int]$Matches[1]
+            if ($a -eq 1 -and $Matches[2]) { return [int]$Matches[2] }  # legacy 1.8 = 8
+            return $a
+        }
     }
+
+    # 2) Fallback: the 'release' file in the JDK home has JAVA_VERSION="21.0.13".
+    $releaseFile = Join-Path $jdkHome 'release'
+    if (Test-Path $releaseFile) {
+        $rel = Get-Content $releaseFile -Raw -ErrorAction SilentlyContinue
+        if ($rel -match 'JAVA_VERSION="(\d+)(?:\.(\d+))?') {
+            $a = [int]$Matches[1]
+            if ($a -eq 1 -and $Matches[2]) { return [int]$Matches[2] }
+            return $a
+        }
+    }
+
+    # 3) Last resort: infer from the folder name (e.g. jdk-21.0.13.103-hotspot).
+    $leaf = Split-Path $jdkHome -Leaf
+    if ($leaf -match '(?i)(?:jdk|temurin|zulu|corretto|liberica|openjdk)[^0-9]*(\d+)') {
+        return [int]$Matches[1]
+    }
+
     return $null
 }
 
@@ -404,9 +446,17 @@ if ($javaOnPath) {
 $javaSdk = $null
 $bestMajor = -1
 $rejected = @()
-foreach ($cand in ($jdkCandidates | Where-Object { $_ } | Select-Object -Unique)) {
+$unreadable = @()
+$probed = @($jdkCandidates | Where-Object { $_ } | Select-Object -Unique)
+foreach ($cand in $probed) {
     $major = Get-JdkMajor $cand
-    if ($null -eq $major) { continue }
+    if ($null -eq $major) {
+        # Could not determine a version. Record it rather than skipping silently,
+        # so the failure message can show "I saw this path but couldn't read it"
+        # instead of the misleading "no JDK found anywhere".
+        $unreadable += $cand
+        continue
+    }
     if ($major -ge $MinJdkMajor -and $major -le $MaxJdkMajor) {
         # In range. Keep the highest allowed major we see.
         if ($major -gt $bestMajor) { $bestMajor = $major; $javaSdk = $cand }
@@ -414,6 +464,20 @@ foreach ($cand in ($jdkCandidates | Where-Object { $_ } | Select-Object -Unique)
     else {
         $rejected += "$cand (JDK $major)"
     }
+}
+
+# Explicit -JdkHome that we could not read is a hard, specific failure: the user
+# told us exactly where it is, so don't fall through to a generic "none found".
+if (-not $javaSdk -and $JdkHome -and ($unreadable -contains $JdkHome)) {
+    Fail @"
+-JdkHome was set to:
+    $JdkHome
+but its Java version could not be read. Check the path points at a JDK HOME
+(the folder that contains bin\java.exe and a 'release' file), not at bin itself
+or a shortcut. Seen there:
+    bin\java.exe present : $(Test-Path (Join-Path $JdkHome 'bin\java.exe'))
+    release file present : $(Test-Path (Join-Path $JdkHome 'release'))
+"@
 }
 
 if ($javaSdk) {
@@ -427,7 +491,14 @@ else {
         Write-Host "  Found, but OUT OF RANGE for the Android SDK:" -ForegroundColor Yellow
         foreach ($r in $rejected) { Write-Host "    - $r" -ForegroundColor Yellow }
         Write-Host "  (A too-new JDK is the XA0030 error -- a newer JDK does not work here.)" -ForegroundColor Yellow
-    } else {
+    }
+    if ($unreadable.Count -gt 0) {
+        Write-Host "  Found these JDK folders but could NOT read their version:" -ForegroundColor Yellow
+        foreach ($u in $unreadable) { Write-Host "    - $u" -ForegroundColor Yellow }
+        Write-Host "  (If one of these is a real JDK 17-21, this script copy is likely stale --" -ForegroundColor Yellow
+        Write-Host "   see the script version line at the top; it should be $ScriptVersion.)" -ForegroundColor Yellow
+    }
+    if ($rejected.Count -eq 0 -and $unreadable.Count -eq 0) {
         Write-Host "  No JDK was found in any of the usual locations." -ForegroundColor Yellow
     }
     Write-Host ''
@@ -560,17 +631,67 @@ if ($Configuration -eq 'Release') {
 #               for a script whose job is to hand you an installable file.
 #    Release -> dotnet publish (trim + AOT; embeds assemblies already).
 # ----------------------------------------------------------------------------
+# Inspects captured build output for well-known, actionable errors and fails with
+# a precise remedy instead of a generic "build failed". Returns $true if it
+# handled (and exited on) the error; callers Fail() generically otherwise.
+function Resolve-KnownBuildError([string]$log) {
+    # NETSDK1147: a workload the SDK's manifest set requires isn't installed.
+    # Most common here: 'wasm-tools', pulled in by the 'maui' meta-workload even
+    # though the Android-only player never uses WebAssembly. Installing it (or
+    # 'dotnet workload restore') satisfies the resolver without affecting the APK.
+    if ($log -match 'NETSDK1147.*?workloads must be installed:\s*(.+?)(?:\s*\[|\r|\n|$)') {
+        # The id(s) appear before the trailing " [project::TargetFramework=...]".
+        $missing = ($Matches[1].Trim() -replace '\s+', ' ')
+        Fail @"
+A required .NET workload is missing: $missing
+
+This is the SDK's workload resolver insisting every piece of your installed MAUI
+set is present -- the Android player itself doesn't use '$missing'. Install it
+(an elevated / admin shell may be needed), then re-run this script:
+
+    dotnet workload install $missing
+  or let the SDK install exactly what the project needs:
+    dotnet workload restore "$Project"
+"@
+    }
+}
+
+# Run a dotnet build/publish, echoing output live while capturing it for error
+# scanning. EAP='Continue' for the duration: dotnet can write to stderr and this
+# script runs under 'Stop', which would otherwise turn a stderr line into a
+# terminating error before we can inspect the log (same trap as the JDK probe).
+function Invoke-DotnetCapture([string[]]$dotnetArgs) {
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $log = & dotnet @dotnetArgs 2>&1 | Tee-Object -Variable live | Out-String
+    } finally {
+        $ErrorActionPreference = $old
+    }
+    return $log
+}
+
 if ($Configuration -eq 'Debug') {
     Write-Stage 'Building the Android app (Debug APK, self-contained)'
-    & dotnet build $Project -c Debug -f $Framework `
-        -p:EmbedAssembliesIntoApk=true `
-        @androidSdkArgs @javaSdkArgs | Out-Host
-    if ($LASTEXITCODE -ne 0) { Fail 'Android build failed.' }
+    $buildLog = Invoke-DotnetCapture (@(
+        'build', $Project, '-c', 'Debug', '-f', $Framework,
+        '-p:EmbedAssembliesIntoApk=true') + $androidSdkArgs + $javaSdkArgs)
+    Write-Host $buildLog
+    if ($LASTEXITCODE -ne 0) {
+        Resolve-KnownBuildError $buildLog
+        Fail 'Android build failed.'
+    }
 }
 else {
     Write-Stage 'Publishing the Android app (Release APK + AAB)'
-    & dotnet publish $Project -c Release -f $Framework @signArgs @androidSdkArgs @javaSdkArgs | Out-Host
-    if ($LASTEXITCODE -ne 0) { Fail 'Android publish failed.' }
+    $buildLog = Invoke-DotnetCapture (@(
+        'publish', $Project, '-c', 'Release', '-f', $Framework) +
+        $signArgs + $androidSdkArgs + $javaSdkArgs)
+    Write-Host $buildLog
+    if ($LASTEXITCODE -ne 0) {
+        Resolve-KnownBuildError $buildLog
+        Fail 'Android publish failed.'
+    }
 }
 
 # ----------------------------------------------------------------------------

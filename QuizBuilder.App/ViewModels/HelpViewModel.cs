@@ -122,10 +122,15 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 65, "2026-12-05", new[]
+        {
+            "Spell check now lets you type your own correction. The suggestion box is editable — pick one of the suggestions, or type the right word yourself (handy for terms the suggestions don't offer) — then click Replace. Replace now works whenever you've entered a correction, even when there were no suggestions at all.",
+        }),
         new VersionEntry("0.26.0", 64, "2026-12-05", new[]
         {
             "Fixed the local Android build script (build-android.ps1/.bat) falsely reporting the MAUI workload as missing when it was installed under a different name (android / maui). It now recognises all the common workload names, falls back to checking the Android SDK pack on disk, lists what it actually found if it still can't confirm, and accepts a “skipworkload” switch to bypass the name check.",
-            "Improved the build script's Java (JDK) detection: it now searches many more locations (Android Studio's bundled JBR across install layouts, Temurin/Zulu/Corretto/Liberica, winget installs, JDK_HOME, and whatever “java” is on PATH), you can point it straight at a JDK with -JdkHome (or “jdk=<path>” via the .bat), and when it still can't find a compatible one (needs JDK 17–21) it now tells you exactly how to fix it, including the one-line winget install.",
+            "Fixed the build script wrongly reporting “no compatible JDK found” even when a correct JDK 21 was installed. The probe that reads each JDK's version was being aborted by PowerShell treating java's normal start-up output as an error; it now reads the version reliably (with release-file and folder-name fallbacks). Also broadened where it looks for a JDK (Android Studio's bundled runtime, Temurin/Zulu/Corretto/Liberica, winget installs, JDK_HOME, and PATH), added a -JdkHome override (“jdk=<path>” via the .bat), and made the “can't find one” message spell out the fix.",
+            "The build script now prints its own version up front and, when a .NET workload is missing (e.g. wasm-tools, which the MAUI workload pulls in even though the Android player doesn't use WebAssembly), it recognises the error and prints the exact one-line fix instead of a generic failure. The automated build was also hardened against the same missing-workload case.",
         }),
         new VersionEntry("0.26.0", 63, "2026-12-05", new[]
         {

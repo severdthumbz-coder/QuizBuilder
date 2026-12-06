@@ -1,9 +1,27 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 64 (stage `quizbuilder-android-build-fix`)
-**Deliverable:** `QuizBuilder v0.26.0.64.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b64 fixes the LOCAL Android build script's false "MAUI workload not installed" error
-(J hit it). Script-only; no app code change.**
+**Last shipped:** v0.26.0 build 65 (stage `quizbuilder-spellcheck-manual-fix`)
+**Deliverable:** `QuizBuilder v0.26.0.65.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b65 adds manual correction entry to Spell Check (J-requested). Small, UI-level.**
+
+**Spell Check manual entry (`SpellCheckViewModel` + `SpellCheckWindow.xaml`):** the suggestion
+`ComboBox` is now `IsEditable="True"`; its `Text` binds to a new `SpellIssueRowViewModel.Correction`
+(`UpdateSourceTrigger=PropertyChanged`), initialised to the top suggestion. Picking a suggestion still
+works (`SelectedSuggestion` setter mirrors into `Correction`); typing a custom fix works too. `Replace`
+now uses `Correction.Trim()` instead of `SelectedSuggestion`. `CanReplace` = `Replaceable &&
+Correction non-blank && Correction != Word` -- so Replace enables for a user-typed fix EVEN WHEN there
+were zero suggestions (the old gate required a built-in suggestion). Non-replaceable description rows
+stay non-replaceable. No test change (Tests can't ref the WPF App VM; the engine tests are untouched);
+rule is a simple 3-way bool, no port.
+**Grammar check:** left as-is (accept/reject/accept-all + explanation already solid). Considered making
+the grammar rewrite editable too but that threads through GrammarAccept/Accept-all for little gain vs the
+concrete spelling ask; note it as a possible follow-up if J wants it.
+
+validate.py: ALL 14 PASS.
+
+---
+
+### Earlier status (b64): fixed the LOCAL Android build script's false "MAUI workload not installed" and "no compatible JDK" errors, then the wasm-tools (NETSDK1147) workload gap. Script/CI only.
 
 **The bug:** `build-android.ps1`'s workload check only accepted ids `maui-android`/`maui`/`maui-mobile`
 (JSON) and a narrow text pattern. On J's machine the workload is installed as `android` (and/or `maui`),
@@ -30,7 +48,35 @@ leak that printed header words (`Workload, Installed, Use`) -- the disk-pack bra
 basis and the text scrape filters header words.
 **[NOTE] kept as build 64 per J's request (re-packaged, not a new build number).**
 
-validate.py: ALL 14 PASS (desktop; script change doesn't affect it).
+**JDK detection -- the REAL root cause (third b64 pass):** J had THREE valid JDK 21s installed
+(two `C:\Program Files\Microsoft\jdk-21.0.13.*-hotspot`, plus Android Studio's JBR) and the script still
+said "no compatible JDK". The broadened *search* was never the problem -- the *probe* was. `Get-JdkMajor`
+ran `& java -version 2>&1` while the script is under `$ErrorActionPreference='Stop'`; `java -version`
+writes to STDERR on success, and under 'Stop' a native command writing to stderr raises a TERMINATING
+NativeCommandError -> the try/catch returned $null for EVERY candidate -> "none found", with an empty
+"out of range" list (the tell: nothing was readable, not that versions were wrong). Fix: force
+`$ErrorActionPreference='Continue'` around the probe, plus two fallbacks that don't launch java at all --
+the JDK's `release` file (`JAVA_VERSION="21..."`) and the folder name (`jdk-21...-hotspot`). Verified the
+version parse + both fallbacks give 21 for J's exact folders.
+**[LESSON] under `$ErrorActionPreference='Stop'`, a native tool writing to stderr ON SUCCESS (java,
+git, many CLIs) throws a terminating error. Wrap such probes in EAP='Continue', or capture via
+cmd/`2>$null`, or you'll silently treat healthy tools as absent.**
+
+**JDK fix confirmed working (b64.3); then NETSDK1147 (b64.4):** once the JDK was found, the Android
+build failed with `NETSDK1147: workloads must be installed: wasm-tools`. The Android-only player never
+uses WebAssembly, but the `maui` meta-workload pulls `wasm-tools` into the installed set and the SDK's
+resolver demands every piece. Fix for J: `dotnet workload install wasm-tools` (or `dotnet workload
+restore QuizBuilder.Player\QuizBuilder.Player.csproj`). Script changes (b64.4): prints `$ScriptVersion`
+up front (so a stale `Builds\` copy is obvious -- that was almost certainly why an earlier `-JdkHome`
+run still failed); `Get-JdkMajor` unreadable candidates are now surfaced, not silently skipped; the
+build output is captured (EAP='Continue' around the `2>&1` capture, same stderr-trap discipline) and
+scanned -- `Resolve-KnownBuildError` turns NETSDK1147 into the exact `dotnet workload install <id>` /
+`workload restore` remedy. CI `android-build` now also runs `dotnet workload restore <project>` so the
+APK job can't hit the same gap.
+**[LESSON] installing the `maui` meta-workload implies `wasm-tools` even for Android/iOS-only MAUI
+apps; `dotnet workload restore <project>` is the reliable way to get exactly the set a project needs.**
+
+validate.py: ALL 14 PASS (desktop; script/CI changes don't affect it).
 
 ---
 

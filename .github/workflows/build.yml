@@ -88,10 +88,17 @@ jobs:
           distribution: microsoft
           java-version: '21'
 
-      # Installs both the android and maui workloads. --ignore-failed-sources
-      # keeps a transient NuGet source hiccup from failing the whole install.
+      # Installs the android + maui workloads, then `workload restore` reconciles
+      # against the project so EVERY piece the SDK's manifest set requires is
+      # present -- notably wasm-tools, which the `maui` meta-workload pulls in even
+      # though the Android-only player never uses WebAssembly. Without it the build
+      # fails with NETSDK1147. --ignore-failed-sources tolerates a transient NuGet
+      # source hiccup.
       - name: Install MAUI Android workload
         run: dotnet workload install android maui --ignore-failed-sources
+
+      - name: Restore workloads required by the project
+        run: dotnet workload restore QuizBuilder.Player/QuizBuilder.Player.csproj --ignore-failed-sources
 
       - name: Restore
         run: dotnet restore QuizBuilder.Player/QuizBuilder.Player.csproj

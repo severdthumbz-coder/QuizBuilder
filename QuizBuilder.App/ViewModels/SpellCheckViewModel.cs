@@ -25,6 +25,9 @@ public sealed class SpellIssueRowViewModel : ViewModelBase
         _onResolved = onResolved;
 
         SelectedSuggestion = Suggestions.FirstOrDefault();
+        // The correction box starts at the top suggestion (if any) and is freely
+        // editable, so the user can accept a suggestion or type their own fix.
+        _correction = SelectedSuggestion ?? string.Empty;
     }
 
     public TextField Field { get; }
@@ -46,7 +49,28 @@ public sealed class SpellIssueRowViewModel : ViewModelBase
     public string? SelectedSuggestion
     {
         get => _selectedSuggestion;
-        set => SetProperty(ref _selectedSuggestion, value);
+        set
+        {
+            if (SetProperty(ref _selectedSuggestion, value) && !string.IsNullOrEmpty(value))
+                Correction = value!;   // picking a suggestion fills the edit box
+        }
+    }
+
+    private string _correction = string.Empty;
+    /// <summary>
+    /// The text that Replace will use. Starts at the top suggestion and is bound
+    /// to the editable correction box, so the user can accept a suggestion OR type
+    /// a correction of their own (e.g. a right spelling none of the suggestions
+    /// offered). Replace uses THIS, not the raw selected suggestion.
+    /// </summary>
+    public string Correction
+    {
+        get => _correction;
+        set
+        {
+            if (SetProperty(ref _correction, value ?? string.Empty))
+                OnPropertyChanged(nameof(CanReplace));
+        }
     }
 
     /// <summary>The field label plus location, e.g. "Question prompt".</summary>
@@ -61,9 +85,14 @@ public sealed class SpellIssueRowViewModel : ViewModelBase
 
     public bool HasSuggestions => Suggestions.Count > 0;
 
-    /// <summary>Replace is offered only when the word has a suggestion AND the
-    /// occurrence is replaceable (not a stripped-offset description row).</summary>
-    public bool CanReplace => HasSuggestions && Replaceable;
+    /// <summary>Replace is offered when the occurrence is replaceable (not a
+    /// stripped-offset description row) AND there's a non-blank correction to
+    /// apply that actually differs from the flagged word. No longer requires a
+    /// built-in suggestion — a user-typed correction is enough.</summary>
+    public bool CanReplace =>
+        Replaceable &&
+        !string.IsNullOrWhiteSpace(Correction) &&
+        !string.Equals(Correction, Word, StringComparison.Ordinal);
 
     internal Action OnResolved => _onResolved;
 }
@@ -212,12 +241,13 @@ public sealed class SpellCheckViewModel : ViewModelBase
     /// re-runs the review.</summary>
     public void Replace(SpellIssueRowViewModel row)
     {
-        if (row is null || string.IsNullOrEmpty(row.SelectedSuggestion))
+        if (row is null || string.IsNullOrWhiteSpace(row.Correction))
             return;
 
         try
         {
-            _applier.Apply(row.Field, row.Start, row.Length, row.SelectedSuggestion!);
+            // Use the (possibly user-typed) correction, trimmed of stray edges.
+            _applier.Apply(row.Field, row.Start, row.Length, row.Correction.Trim());
         }
         catch (InvalidOperationException)
         {
