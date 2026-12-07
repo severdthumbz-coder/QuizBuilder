@@ -122,6 +122,12 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 68, "2026-12-07", new[]
+        {
+            "New Analytics tab. It shows your progress on a quiz (latest / average / best, pass-fail, average time), an “Areas to improve” breakdown of accuracy by section (weakest first), and a one-click “Retake trouble areas” that takes you to practise the questions you've been getting wrong.",
+            "The Analytics tab also gives a rough “time to pass” estimate — how many more attempts at your current rate of improvement, plus how much focused study on your weak areas — clearly labelled as an estimate from your attempt history.",
+            "Attempts now record which section each question came from, so the per-section analytics build up over time. (Groundwork for detailed per-question timing is in place; the timing view comes in a later build.)",
+        }),
         new VersionEntry("0.26.0", 67, "2026-12-07", new[]
         {
             "Added a one-step release publisher (publish-release.ps1 / .bat) that creates a GitHub Release from version.json and uploads both the desktop app zip and the signed Android APK. Run “publish-release.bat build” to build both and publish in one go. (Developer tooling; no change to the app itself.)",

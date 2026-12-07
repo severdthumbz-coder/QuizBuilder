@@ -402,7 +402,12 @@ public sealed class TakeViewModel : ViewModelBase
         // set (for the practice button) and the quiz statistics.
         WrongAnswerCount = WrongAnswerSelector
             .SelectWrongQuestions(_document.Current, records).Count;
-        Statistics = QuizStatisticsService.Compute(records);
+        // Pass the pass mark so the stats include weak sections + the time-to-pass
+        // projection. PassPercentage is the threshold under both grading bases
+        // (question-count or total-points), and each attempt stores a Percentage
+        // measured on that basis, so the projection is consistent either way.
+        Statistics = QuizStatisticsService.Compute(
+            records, _settings.Current.Quiz.PassPercentage);
 
         RebuildSectionChoices();
 

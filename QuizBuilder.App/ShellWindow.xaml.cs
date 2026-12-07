@@ -32,6 +32,7 @@ public partial class ShellWindow : Window
         PublishView publishView,
         GitHubView gitHubView,
         TakeView takeView,
+        AnalyticsView analyticsView,
         FlashCardsView flashCardsView,
         StudyCardsView studyCardsView,
         ReviewView reviewView,
@@ -54,6 +55,7 @@ public partial class ShellWindow : Window
         RegisterView(NavDestination.Publish, publishView);
         RegisterView(NavDestination.GitHub, gitHubView);
         RegisterView(NavDestination.Take, takeView);
+        RegisterView(NavDestination.Analytics, analyticsView);
         RegisterView(NavDestination.QuestionBank, questionBankView);
         RegisterView(NavDestination.FlashCards, flashCardsView);
         RegisterView(NavDestination.StudyCards, studyCardsView);

@@ -64,6 +64,14 @@ public static class AttemptRecordBuilder
         Possible = result.Possible,
         IsCorrect = result.IsCorrect,
         NeedsReview = result.NeedsReview,
+        // Section tag for per-section analytics ("areas to improve"); captured at
+        // attempt time so it survives a later rename/removal of the section.
+        SectionId = result.Question.SourceSectionId,
+        SectionTitle = result.Question.SectionTitle,
+        // Per-question timing is captured from the (future) paged take mode; in the
+        // current all-at-once form there is no honest per-question time, so this is
+        // left null rather than recording a misleading number.
+        SecondsSpent = null,
     };
 
     /// <summary>What the taker actually entered, as they would recognise it.</summary>

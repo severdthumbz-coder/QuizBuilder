@@ -1,0 +1,187 @@
+<UserControl x:Class="QuizBuilder.App.Views.AnalyticsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:QuizBuilder.App.Converters">
+
+    <UserControl.Resources>
+        <conv:BoolToVisibilityConverter x:Key="BoolVis" />
+        <conv:BoolToVisibilityConverter x:Key="BoolVisInv" Invert="True" />
+
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{DynamicResource Radius.Md}" />
+            <Setter Property="Padding" Value="20" />
+            <Setter Property="Margin" Value="0,0,0,16" />
+        </Style>
+
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{DynamicResource Font.Family}" />
+            <Setter Property="FontSize" Value="{DynamicResource Font.Size.Subtitle}" />
+            <Setter Property="FontWeight" Value="{DynamicResource Font.Weight.Bold}" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{DynamicResource Font.Family}" />
+            <Setter Property="FontSize" Value="{DynamicResource Font.Size.Caption}" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+
+        <Style x:Key="StatValue" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{DynamicResource Font.Family}" />
+            <Setter Property="FontSize" Value="{DynamicResource Font.Size.Title}" />
+            <Setter Property="FontWeight" Value="{DynamicResource Font.Weight.Bold}" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+        </Style>
+
+        <Style x:Key="StatLabel" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{DynamicResource Font.Family}" />
+            <Setter Property="FontSize" Value="{DynamicResource Font.Size.Caption}" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="24" MaxWidth="760" HorizontalAlignment="Left">
+
+            <TextBlock Text="Analytics"
+                       FontFamily="{DynamicResource Font.Family}"
+                       FontSize="{DynamicResource Font.Size.Title}"
+                       FontWeight="{DynamicResource Font.Weight.Bold}"
+                       Foreground="{DynamicResource Brush.TextPrimary}"
+                       Margin="0,0,0,4" />
+            <TextBlock Text="How you're doing on this quiz, where to focus, and a rough estimate of what it takes to pass. Estimates are approximate and based on your attempt history."
+                       Style="{StaticResource Hint}"
+                       Margin="0,0,0,20" />
+
+            <!-- Empty state -->
+            <Border Style="{StaticResource Card}"
+                    Visibility="{Binding HasStatistics, Converter={StaticResource BoolVisInv}}">
+                <StackPanel>
+                    <TextBlock Text="No attempts yet" Style="{StaticResource Heading}" />
+                    <TextBlock Text="Take the quiz at least once and your progress, trouble areas and a time-to-pass estimate will appear here."
+                               Style="{StaticResource Hint}" Margin="0" />
+                </StackPanel>
+            </Border>
+
+            <!-- Headline stats -->
+            <Border Style="{StaticResource Card}"
+                    Visibility="{Binding HasStatistics, Converter={StaticResource BoolVis}}">
+                <StackPanel>
+                    <TextBlock Text="Progress" Style="{StaticResource Heading}" />
+                    <TextBlock Text="{Binding AttemptsText}" Style="{StaticResource Hint}" />
+
+                    <UniformGrid Columns="3" Margin="0,4,0,0">
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="{Binding LatestText}" Style="{StaticResource StatValue}" />
+                            <TextBlock Text="Latest" Style="{StaticResource StatLabel}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="{Binding AverageText}" Style="{StaticResource StatValue}" />
+                            <TextBlock Text="Average" Style="{StaticResource StatLabel}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="{Binding BestText}" Style="{StaticResource StatValue}" />
+                            <TextBlock Text="Best" Style="{StaticResource StatLabel}" />
+                        </StackPanel>
+                    </UniformGrid>
+
+                    <TextBlock Text="{Binding PassFailText}" Style="{StaticResource Hint}" Margin="0,14,0,0" />
+                    <TextBlock Text="{Binding AverageTimeText}" Style="{StaticResource Hint}" Margin="0" />
+                </StackPanel>
+            </Border>
+
+            <!-- Time to pass -->
+            <Border Style="{StaticResource Card}"
+                    Visibility="{Binding HasProjection, Converter={StaticResource BoolVis}}">
+                <StackPanel>
+                    <TextBlock Text="{Binding ProjectionHeadline}" Style="{StaticResource Heading}" />
+                    <TextBlock Text="{Binding ProjectionAttemptsText}"
+                               Style="{StaticResource Hint}" Margin="0,0,0,4"
+                               Visibility="{Binding ProjectionAttemptsText, Converter={StaticResource BoolVis}}" />
+                    <TextBlock Text="{Binding ProjectionStudyText}"
+                               Style="{StaticResource Hint}" Margin="0"
+                               Visibility="{Binding ProjectionStudyText, Converter={StaticResource BoolVis}}" />
+                    <TextBlock Text="Your scores aren't trending up yet, so an attempt count can't be estimated — focus on the weak areas below."
+                               Style="{StaticResource Hint}" Margin="0,8,0,0"
+                               Visibility="{Binding ShowNoTrendNote, Converter={StaticResource BoolVis}}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Areas to improve -->
+            <Border Style="{StaticResource Card}"
+                    Visibility="{Binding HasSections, Converter={StaticResource BoolVis}}">
+                <StackPanel>
+                    <TextBlock Text="Areas to improve" Style="{StaticResource Heading}" />
+                    <TextBlock Text="Accuracy by section, weakest first. Sections below your pass mark are highlighted."
+                               Style="{StaticResource Hint}" />
+
+                    <ItemsControl ItemsSource="{Binding Sections}" Margin="0,4,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="{Binding Title}"
+                                                   FontFamily="{DynamicResource Font.Family}"
+                                                   FontSize="{DynamicResource Font.Size.Body}"
+                                                   Foreground="{DynamicResource Brush.TextPrimary}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}"
+                                                   FontFamily="{DynamicResource Font.Family}"
+                                                   FontSize="{DynamicResource Font.Size.Caption}"
+                                                   Foreground="{DynamicResource Brush.TextSecondary}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding AccuracyText}"
+                                               VerticalAlignment="Center"
+                                               FontFamily="{DynamicResource Font.Family.Mono}"
+                                               FontSize="{DynamicResource Font.Size.Body}"
+                                               Foreground="{DynamicResource Brush.TextSecondary}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Retake trouble areas -->
+                    <Button Content="{Binding RetakeLabel}"
+                            Command="{Binding RetakeTroubleCommand}"
+                            IsEnabled="{Binding HasWeakAreas}"
+                            HorizontalAlignment="Left"
+                            Margin="0,16,0,0"
+                            Padding="16,8"
+                            Cursor="Hand"
+                            FontFamily="{DynamicResource Font.Family}"
+                            FontSize="{DynamicResource Font.Size.Body}"
+                            Background="{DynamicResource Brush.Primary}"
+                            Foreground="{DynamicResource Brush.OnPrimary}"
+                            BorderThickness="0"
+                            ToolTip="Opens the Take tab, where you can practise just the questions you got wrong." />
+                    <TextBlock Text="Takes you to the Take tab to practise the questions you've been getting wrong."
+                               Style="{StaticResource Hint}" Margin="0,6,0,0"
+                               Visibility="{Binding HasWeakAreas, Converter={StaticResource BoolVis}}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Timing note (per-question timing arrives with the paged take mode) -->
+            <Border Style="{StaticResource Card}"
+                    Visibility="{Binding HasTimingData, Converter={StaticResource BoolVisInv}}">
+                <StackPanel>
+                    <TextBlock Text="Time per section &amp; question" Style="{StaticResource Heading}" />
+                    <TextBlock Text="Detailed timing (how long you spend on each section and question) will appear here once it's being recorded. The overall time per attempt is shown under Progress above."
+                               Style="{StaticResource Hint}" Margin="0" />
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

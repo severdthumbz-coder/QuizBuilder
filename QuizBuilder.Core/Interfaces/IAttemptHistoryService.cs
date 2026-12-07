@@ -60,6 +60,25 @@ public sealed class AttemptQuestionRecord
     public bool? IsCorrect { get; set; }
 
     public bool NeedsReview { get; set; }
+
+    /// <summary>
+    /// The section this question belonged to at attempt time, for per-section
+    /// analytics ("areas to improve"). Empty Guid / null on older records, which
+    /// simply don't contribute to the section breakdown. Default, never required,
+    /// for the same file-format reason as the fields above.
+    /// </summary>
+    public Guid SectionId { get; set; }
+
+    /// <summary>Section title captured at attempt time, so the breakdown reads
+    /// sensibly even if the quiz is later edited or the section removed.</summary>
+    public string? SectionTitle { get; set; }
+
+    /// <summary>
+    /// Seconds the taker spent on this question during the sitting, captured from
+    /// b68 onward. Null on older records (and on any question never visited), so
+    /// time analytics show "no timing data" rather than a false zero.
+    /// </summary>
+    public int? SecondsSpent { get; set; }
 }
 
 /// <summary>One sitting, as stored.</summary>

@@ -36,6 +36,16 @@ public sealed class CompiledQuestion
     /// </para>
     /// </summary>
     public IReadOnlyList<int>? SequencePresentation { get; init; }
+
+    /// <summary>The source section this question came from, carried down from the
+    /// compiled section so an attempt record can be tagged for per-section
+    /// analytics. Default Guid.Empty only if a question is compiled outside a
+    /// section (not a path the compiler produces).</summary>
+    public Guid SourceSectionId { get; init; }
+
+    /// <summary>The source section's title at compile time, stored on the attempt
+    /// record so the breakdown survives a later rename/removal.</summary>
+    public string? SectionTitle { get; init; }
 }
 
 public sealed class CompiledSection
@@ -236,6 +246,8 @@ public sealed class QuizCompiler : IQuizCompiler
                     Number = number++,
                     MatchingOptions = BuildMatchingOptions(copy, settings, rng),
                     SequencePresentation = BuildSequencePresentation(copy, settings, rng),
+                    SourceSectionId = section.Id,
+                    SectionTitle = section.Title,
                 });
             }
 

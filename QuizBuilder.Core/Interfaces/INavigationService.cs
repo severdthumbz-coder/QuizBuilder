@@ -14,6 +14,11 @@ public enum NavDestination
     /// <summary>Sit the quiz, and see how past sittings went.</summary>
     Take,
 
+    /// <summary>Analytics: progress, areas to improve, and a time-to-pass estimate.
+    /// Persisted by NAME (JsonStringEnumConverter), so adding it here does not
+    /// disturb any stored LastActiveTab.</summary>
+    Analytics,
+
     /// <summary>Author front/back study cards that feed the flash cards.</summary>
     StudyCards,
 

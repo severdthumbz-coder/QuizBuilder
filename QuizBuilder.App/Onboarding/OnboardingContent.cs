@@ -36,7 +36,7 @@ public static class OnboardingContent
             TabIndex: Tab(NavDestination.Settings)),
 
         new("Check it, then take it",
-            "Preview shows the quiz as students will see it, and Take lets you sit it yourself and review past results. The Take tab also shows per-quiz statistics and lets you practise just the questions you got wrong last time.",
+            "Preview shows the quiz as students will see it, and Take lets you sit it yourself and practise the questions you got wrong. The Analytics tab turns your attempts into progress, areas to improve by section, and a rough estimate of what it takes to pass.",
             TabIndex: Tab(NavDestination.Preview)),
 
         new("Study tools",

@@ -70,6 +70,7 @@ public sealed class ShellViewModel : ViewModelBase
             new NavItem(NavDestination.Theme,       "Theme",        "\uE790", "Colours, type and layout"),
             new NavItem(NavDestination.Preview,     "Preview",      "\uE890", "See the quiz as students will"),
             new NavItem(NavDestination.Take,        "Take",         "\uE73E", "Sit the quiz and see past results"),
+            new NavItem(NavDestination.Analytics,   "Analytics",    "\uE9D9", "Progress, areas to improve, time to pass"),
             new NavItem(NavDestination.StudyCards,  "Study Cards",  "\uE70B", "Author front/back cards for the flash cards"),
             new NavItem(NavDestination.FlashCards,  "Flash Cards",  "\uE8F1", "Flip through questions and answers"),
             new NavItem(NavDestination.Review,      "Review",       "\uE81C", "Spaced-repetition study of your cards"),

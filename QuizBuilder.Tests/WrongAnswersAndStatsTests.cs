@@ -353,4 +353,93 @@ public class WrongAnswersAndStatsTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    // --- b68 analytics: section accuracy + time-to-pass projection ----------- //
+
+    private static AttemptQuestionRecord SecRec(string section, bool? correct, int? seconds = null) =>
+        new()
+        {
+            SectionTitle = section,
+            SectionId = Guid.NewGuid(),
+            IsCorrect = correct,
+            SecondsSpent = seconds,
+            Possible = 1,
+            Scored = correct == true ? 1 : 0,
+        };
+
+    [Fact]
+    public void SectionAccuracyGroupsAndOrdersWorstFirst()
+    {
+        var a = new AttemptRecord { TakenAt = Day(0), Percentage = 50 };
+        a.Questions.Add(SecRec("Law", true));
+        a.Questions.Add(SecRec("Law", false));
+        a.Questions.Add(SecRec("Agency", true));
+        a.Questions.Add(SecRec("Agency", true));
+        a.Questions.Add(SecRec("Finance", false));
+        a.Questions.Add(SecRec("Finance", false));
+        a.Questions.Add(SecRec("Essay", null));   // ungraded -> excluded
+
+        var s = QuizStatisticsService.Compute(new[] { a }, passPercentage: 70);
+
+        Assert.Equal(3, s.Sections.Count);                 // Essay excluded
+        Assert.Equal("Finance", s.Sections[0].Title);      // worst first (0%)
+        Assert.Equal(0.5, s.Sections.Single(x => x.Title == "Law").Accuracy, 3);
+        Assert.Equal(1.0, s.Sections.Single(x => x.Title == "Agency").Accuracy, 3);
+
+        // Weak = below the 70% pass mark: Finance (0%) and Law (50%).
+        Assert.Equal(new[] { "Finance", "Law" },
+            s.WeakSections.Select(w => w.Title).OrderBy(t => t, StringComparer.Ordinal).ToArray());
+        Assert.DoesNotContain(s.WeakSections, w => w.Title == "Agency");
+    }
+
+    [Fact]
+    public void SectionTimingIsNullUntilRecorded()
+    {
+        var a = new AttemptRecord { TakenAt = Day(0), Percentage = 50 };
+        a.Questions.Add(SecRec("Law", true));            // no seconds
+        var noTiming = QuizStatisticsService.Compute(new[] { a }, 70);
+        Assert.False(noTiming.HasTimingData);
+        Assert.Null(noTiming.Sections.Single().TotalSeconds);
+
+        var b = new AttemptRecord { TakenAt = Day(1), Percentage = 50 };
+        b.Questions.Add(SecRec("Law", true, seconds: 30));
+        b.Questions.Add(SecRec("Law", false, seconds: 20));
+        var withTiming = QuizStatisticsService.Compute(new[] { b }, 70);
+        Assert.True(withTiming.HasTimingData);
+        Assert.Equal(50, withTiming.Sections.Single().TotalSeconds);
+    }
+
+    [Fact]
+    public void ProjectionIsAlreadyPassingWhenLatestMeetsMark()
+    {
+        var p = QuizStatisticsService.ProjectToPass(new[] { 60.0, 72.0 }, passPct: 70, weakQuestionCount: 0);
+        Assert.True(p.AlreadyPassing);
+        Assert.Equal(0, p.AttemptsToPass);
+        Assert.Equal(0, p.StudyMinutes);
+    }
+
+    [Fact]
+    public void ProjectionGivesAttemptsOnAnImprovingTrend()
+    {
+        var p = QuizStatisticsService.ProjectToPass(new[] { 40.0, 50.0, 60.0 }, passPct: 70, weakQuestionCount: 8);
+        Assert.Equal(1, p.AttemptsToPass);        // slope ~10/attempt, gap 10
+        Assert.True(p.StudyMinutes >= 5);
+    }
+
+    [Fact]
+    public void ProjectionGivesNoAttemptCountOnAFlatTrendButStillStudyTime()
+    {
+        var p = QuizStatisticsService.ProjectToPass(new[] { 55.0, 55.0, 55.0 }, passPct: 70, weakQuestionCount: 6);
+        Assert.Null(p.AttemptsToPass);
+        Assert.True(p.StudyMinutes >= 5);
+    }
+
+    [Fact]
+    public void ProjectionIsNoneWithNoData()
+    {
+        var p = QuizStatisticsService.ProjectToPass(Array.Empty<double>(), 70, 0);
+        Assert.Null(p.AttemptsToPass);
+        Assert.Null(p.StudyMinutes);
+        Assert.False(p.AlreadyPassing);
+    }
 }

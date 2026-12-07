@@ -69,6 +69,7 @@ public partial class App : Application
         services.AddSingleton<PublishViewModel>();
         services.AddSingleton<GitHubViewModel>();
         services.AddSingleton<TakeViewModel>();
+        services.AddSingleton<AnalyticsViewModel>();
         services.AddSingleton<FlashCardsViewModel>();
         services.AddSingleton<StudyCardsViewModel>();
         services.AddSingleton<ReviewViewModel>();
@@ -76,6 +77,7 @@ public partial class App : Application
         services.AddSingleton<PublishView>();
         services.AddSingleton<GitHubView>();
         services.AddSingleton<TakeView>();
+        services.AddSingleton<AnalyticsView>();
         services.AddSingleton<FlashCardsView>();
         services.AddSingleton<StudyCardsView>();
         services.AddSingleton<ReviewView>();

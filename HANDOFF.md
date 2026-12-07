@@ -1,8 +1,45 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 67 (stage `quizbuilder-release-publisher`)
-**Deliverable:** `QuizBuilder v0.26.0.67.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b67 adds a GitHub Release publisher script (J-requested). Dev tooling; no app change.**
+**Last shipped:** v0.26.0 build 68 (stage `quizbuilder-analytics`)
+**Deliverable:** `QuizBuilder v0.26.0.68.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b68 adds a desktop Analytics tab: progress, areas-to-improve (per-section accuracy),
+retake-trouble-areas, and a rough time-to-pass estimate (J-requested). Phase 1 of the analytics work.**
+
+**Scope (J chose "phased: stats screen first"):** this round = the screen from EXISTING data + start
+capturing section tags. Deferred to next round: surfacing per-question/section TIMING views, and Android
+parity. Time-to-pass estimate blends trend + weak-area gap (J chose "both combined").
+
+**Core (`QuizStatisticsService` + `IAttemptHistoryService`):**
+- `AttemptQuestionRecord` gained `SectionId`, `SectionTitle`, `SecondsSpent` (all nullable/default,
+  file-format safe). Section tags captured now; `SecondsSpent` left null in the current all-at-once take
+  form (see honesty note). `CompiledQuestion` gained `SourceSectionId`/`SectionTitle`, set in the
+  compiler; `AttemptRecordBuilder.ToRecord` copies them.
+- `QuizStatistics` gained `Sections` (per-section accuracy, worst first), `WeakSections` (below pass),
+  `Projection` (`PassProjection`: AlreadyPassing / AttemptsToPass / StudyMinutes), `HasTimingData`.
+  `Compute(records, passPercentage?)` overload (old signature still works). Projection math
+  (least-squares slope -> attempts; weak-question count x gap -> minutes; blend) proven in
+  `tools/port/analytics_port.py` and exposed as `internal ProjectToPass` for direct testing.
+
+**Desktop UI:** new `NavDestination.Analytics` (inserted after Take; persisted by NAME so stored
+LastActiveTab is safe) + nav item (ShellViewModel) + `AnalyticsView(Model)` + DI (App.xaml.cs) +
+RegisterView (ShellWindow). The screen: Progress card, Time-to-pass card (hidden when no data; shows a
+"not trending up yet" note on a flat trend), Areas-to-improve (section list worst-first + "Retake
+trouble areas" button that navigates to Take), and a timing-coming-soon card shown until timing exists.
+`EnsureFresh()` on IsVisibleChanged so it reflects an attempt just taken.
+
+**[HONESTY NOTE] per-question timing NOT fabricated:** the current take is one scrolling list with a
+single Submit -- there is no truthful per-question time (the taker scrolls freely). So `SecondsSpent` is
+recorded as null, and the UI says timing "will appear once it's being recorded," rather than showing a
+fake 0. Accurate timing needs a paged take mode (next round). Section tags ARE truthful and power
+areas-to-improve today.
+
+Tests: `WrongAnswersAndStatsTests` +5 (section accuracy/ordering/weak, timing null-until-recorded,
+projection: already-passing / improving / flat / no-data); `AttemptHistoryServiceTests` +1 (section +
+timing round-trip, null stays null). Tour updated. validate.py: ALL 14 PASS.
+
+---
+
+### Earlier status (b67): GitHub Release publisher script (publish-release.ps1/.bat). Dev tooling; no app change.
 
 **`publish-release.ps1` + `publish-release.bat`:** reads version.json -> tag `v<maj.min.pat.build>`,
 locates the desktop zip (`..\..\archives\QuizBuilder v<ver>.zip`, newest-fallback) and the signed APK

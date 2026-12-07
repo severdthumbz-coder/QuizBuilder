@@ -92,6 +92,37 @@ public class AttemptHistoryServiceTests : IDisposable
     }
 
     [Fact]
+    public void SectionAndTimingFieldsSurviveAReload()
+    {
+        // b68 added SectionId/SectionTitle (for per-section analytics) and the
+        // nullable SecondsSpent (timing). All must persist; a null SecondsSpent
+        // must stay null (not become 0), so "no timing data" reads correctly.
+        var quizId = Guid.NewGuid();
+        var sectionId = Guid.NewGuid();
+        var attempt = Attempt(quizId);
+        attempt.Questions.Add(new AttemptQuestionRecord
+        {
+            Number = 1, Prompt = "Q1", IsCorrect = true,
+            SectionId = sectionId, SectionTitle = "I. Law", SecondsSpent = 42,
+        });
+        attempt.Questions.Add(new AttemptQuestionRecord
+        {
+            Number = 2, Prompt = "Q2", IsCorrect = false,
+            SectionId = sectionId, SectionTitle = "I. Law", SecondsSpent = null,
+        });
+        _history.Add(attempt);
+
+        var reopened = new AttemptHistoryService(_tempDir);
+        reopened.Load();
+        var qs = reopened.ForQuiz(quizId).Single().Questions;
+
+        Assert.Equal(sectionId, qs[0].SectionId);
+        Assert.Equal("I. Law", qs[0].SectionTitle);
+        Assert.Equal(42, qs[0].SecondsSpent);
+        Assert.Null(qs[1].SecondsSpent);
+    }
+
+    [Fact]
     public void ElapsedRoundTripsThroughSeconds()
     {
         // Stored as an int, not a TimeSpan: System.Text.Json's TimeSpan support
