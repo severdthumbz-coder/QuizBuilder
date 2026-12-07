@@ -1,8 +1,35 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 65 (stage `quizbuilder-spellcheck-manual-fix`)
-**Deliverable:** `QuizBuilder v0.26.0.65.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b65 adds manual correction entry to Spell Check (J-requested). Small, UI-level.**
+**Last shipped:** v0.26.0 build 66 (stage `quizbuilder-flashcard-autofit`)
+**Deliverable:** `QuizBuilder v0.26.0.66.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b66 auto-fits flash-card text to fill the card (desktop + Android), with a desktop
+on/off toggle (J-requested).**
+
+**Desktop (`FlashCardsView.xaml` + `FlashCardsViewModel` + `BoolToStretchConverter`):** each card face
+was a centre-aligned StackPanel; now a 3-row Grid (caption / `*` text / image) that FILLS the card, and
+the text sits in a `Viewbox` whose `Stretch` binds to `AutoFitText` via `BoolToStretchConverter`
+(Uniform = auto-fit scales text to fill the `*` row without clipping; None = manual CardFontSize).
+`StretchDirection=Both`, inner TextBlock `MaxWidth=640` so long text wraps before scaling. New setting
+`QuizSettings.FlashCardAutoFitText` (default true, nullable-safe for old files). VM: `AutoFitText`
+(persisted), `ToggleAutoFitCommand`, `ManualSizingEnabled`, `AutoFitLabel`; the -/+ stepper CanExecute
+and the %/label `IsEnabled` now gate on `!AutoFitText`. Footer gains an "Auto-fit: On/Off" button.
+
+**Android (`StudyCardsPage.xaml` + player `StudyCardsViewModel`):** MAUI has no Viewbox-for-text, so
+`FaceFontSize` is a length-bucketed heuristic (<=12 ->40 ... >400 ->15), monotone + clamped, bound to
+the face Label's FontSize; the existing ScrollView stays as the no-clip safety net. Raised in
+RaiseFaceChanged (so it updates on flip + move). Proven in
+`tools/port/flashcard_autofit_port.py` (monotone, clamped, edges).
+
+**[NOTE] auto-fit is NOT a travelling setting on Android:** `QuizDocument` carries no `QuizSettings`
+(settings are app-level, not saved in the .qbx), so the desktop toggle can't reach the player via the
+document. Android therefore auto-fits ALWAYS (the default behaviour the user wants). A per-device toggle
+on the player is possible later if J wants parity with the desktop on/off.
+
+validate.py: ALL 14 PASS.
+
+---
+
+### Earlier status (b65): manual correction entry in Spell Check (editable suggestion box; Replace works with no suggestions).
 
 **Spell Check manual entry (`SpellCheckViewModel` + `SpellCheckWindow.xaml`):** the suggestion
 `ComboBox` is now `IsEditable="True"`; its `Text` binds to a new `SpellIssueRowViewModel.Correction`

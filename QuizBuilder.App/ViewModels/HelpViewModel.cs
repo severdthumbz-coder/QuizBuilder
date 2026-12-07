@@ -122,6 +122,11 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 66, "2026-12-07", new[]
+        {
+            "Flash cards now auto-fit their text to fill the card. A short card shows large, easy-to-read text; a long one shrinks just enough to fit without being cut off. There's an “Auto-fit” toggle beside the text-size buttons — turn it off to set the size yourself with the −/+ zoom as before.",
+            "The Android player's flash cards do the same: the text sizes itself to the card automatically.",
+        }),
         new VersionEntry("0.26.0", 65, "2026-12-05", new[]
         {
             "Spell check now lets you type your own correction. The suggestion box is editable — pick one of the suggestions, or type the right word yourself (handy for terms the suggestions don't offer) — then click Replace. Replace now works whenever you've entered a correction, even when there were no suggestions at all.",

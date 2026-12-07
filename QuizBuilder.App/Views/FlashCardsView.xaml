@@ -6,6 +6,7 @@
     <UserControl.Resources>
         <conv:BoolToVisibilityConverter x:Key="BoolVis" />
         <conv:BoolToVisibilityConverter x:Key="BoolVisInv" Invert="True" />
+        <conv:BoolToStretchConverter x:Key="BoolStretch" />
         <conv:BytesToImageConverter x:Key="BytesToImage" />
     </UserControl.Resources>
 
@@ -84,53 +85,84 @@
                             MaxHeight="800"
                             Padding="32">
                         <Grid>
-                            <!-- Front: the question -->
-                            <StackPanel VerticalAlignment="Center"
-                                        Visibility="{Binding ShowingBack, Converter={StaticResource BoolVisInv}}">
-                                <TextBlock Text="{Binding Current.TypeLabel}"
+                            <!-- Front: the question. A 3-row grid that FILLS the
+                                 card so the middle row (the text) has real space for
+                                 the auto-fit Viewbox to grow into. Caption and image
+                                 take only what they need; the text row is the rest. -->
+                            <Grid Visibility="{Binding ShowingBack, Converter={StaticResource BoolVisInv}}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <TextBlock Grid.Row="0" Text="{Binding Current.TypeLabel}"
                                            FontFamily="{DynamicResource Font.Family}"
                                            FontSize="{Binding CardCaptionSize}"
                                            Foreground="{DynamicResource Brush.TextSecondary}"
                                            HorizontalAlignment="Center"
                                            Margin="0,0,0,16" />
 
-                                <TextBlock Text="{Binding Current.Front}"
-                                           FontFamily="{DynamicResource Font.Family}"
-                                           FontSize="{Binding CardFontSize}"
-                                           Foreground="{DynamicResource Brush.TextPrimary}"
-                                           TextWrapping="Wrap"
-                                           TextAlignment="Center" />
+                                <!-- Stretch=Uniform (auto-fit) scales the text to fill
+                                     this row without clipping; Stretch=None (manual)
+                                     renders it at CardFontSize. StretchDirection=Both
+                                     lets it shrink long text and enlarge short text. -->
+                                <Viewbox Grid.Row="1"
+                                         Stretch="{Binding AutoFitText, Converter={StaticResource BoolStretch}}"
+                                         StretchDirection="Both"
+                                         VerticalAlignment="Center" HorizontalAlignment="Center">
+                                    <TextBlock Text="{Binding Current.Front}"
+                                               FontFamily="{DynamicResource Font.Family}"
+                                               FontSize="{Binding CardFontSize}"
+                                               Foreground="{DynamicResource Brush.TextPrimary}"
+                                               TextWrapping="Wrap"
+                                               TextAlignment="Center"
+                                               MaxWidth="640" />
+                                </Viewbox>
 
-                                <Image Source="{Binding CurrentImageBytes, Converter={StaticResource BytesToImage}}"
+                                <Image Grid.Row="2"
+                                       Source="{Binding CurrentImageBytes, Converter={StaticResource BytesToImage}}"
                                        MaxHeight="200"
                                        Stretch="Uniform"
                                        Margin="0,16,0,0"
                                        Visibility="{Binding HasCurrentImage, Converter={StaticResource BoolVis}}" />
-                            </StackPanel>
+                            </Grid>
 
-                            <!-- Back: the answer -->
-                            <StackPanel VerticalAlignment="Center"
-                                        Visibility="{Binding ShowingBack, Converter={StaticResource BoolVis}}">
-                                <TextBlock Text="Answer"
+                            <!-- Back: the answer (same fill-the-card layout as front). -->
+                            <Grid Visibility="{Binding ShowingBack, Converter={StaticResource BoolVis}}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <TextBlock Grid.Row="0" Text="Answer"
                                            FontFamily="{DynamicResource Font.Family}"
                                            FontSize="{Binding CardCaptionSize}"
                                            Foreground="{DynamicResource Brush.TextSecondary}"
                                            HorizontalAlignment="Center"
                                            Margin="0,0,0,16" />
 
-                                <TextBlock Text="{Binding Current.Back}"
-                                           FontFamily="{DynamicResource Font.Family}"
-                                           FontSize="{Binding CardFontSize}"
-                                           Foreground="{DynamicResource Brush.TextPrimary}"
-                                           TextWrapping="Wrap"
-                                           TextAlignment="Center" />
+                                <Viewbox Grid.Row="1"
+                                         Stretch="{Binding AutoFitText, Converter={StaticResource BoolStretch}}"
+                                         StretchDirection="Both"
+                                         VerticalAlignment="Center" HorizontalAlignment="Center">
+                                    <TextBlock Text="{Binding Current.Back}"
+                                               FontFamily="{DynamicResource Font.Family}"
+                                               FontSize="{Binding CardFontSize}"
+                                               Foreground="{DynamicResource Brush.TextPrimary}"
+                                               TextWrapping="Wrap"
+                                               TextAlignment="Center"
+                                               MaxWidth="640" />
+                                </Viewbox>
 
-                                <Image Source="{Binding CurrentImageBytes, Converter={StaticResource BytesToImage}}"
+                                <Image Grid.Row="2"
+                                       Source="{Binding CurrentImageBytes, Converter={StaticResource BytesToImage}}"
                                        MaxHeight="200"
                                        Stretch="Uniform"
                                        Margin="0,16,0,0"
                                        Visibility="{Binding HasCurrentImage, Converter={StaticResource BoolVis}}" />
-                            </StackPanel>
+                            </Grid>
                         </Grid>
                     </Border>
                 </ControlTemplate>
@@ -199,17 +231,34 @@
                         HorizontalAlignment="Right"
                         VerticalAlignment="Center">
 
+                <!-- Auto-fit toggle: when on, the card text fills the blank space
+                     automatically and the manual stepper below is disabled. -->
+                <Button Content="{Binding AutoFitLabel}"
+                        Command="{Binding ToggleAutoFitCommand}"
+                        Padding="10,6"
+                        Margin="0,0,12,0"
+                        Cursor="Hand"
+                        FontFamily="{DynamicResource Font.Family}"
+                        FontSize="{DynamicResource Font.Size.Caption}"
+                        Background="Transparent"
+                        Foreground="{DynamicResource Brush.TextPrimary}"
+                        BorderBrush="{DynamicResource Brush.Border}"
+                        BorderThickness="1"
+                        ToolTip="Auto-fit sizes the card text to fill the card without cutting it off. Turn off to set the size yourself."
+                        AutomationProperties.Name="Toggle auto-fit card text" />
+
                 <!--
                     Text size. Buttons rather than a slider: the useful range is
                     eight discrete steps, and a stepper is reachable by keyboard
-                    without dragging anything.
+                    without dragging anything. Disabled while auto-fit is on.
                 -->
                 <TextBlock Text="Text"
                            FontFamily="{DynamicResource Font.Family}"
                            FontSize="{DynamicResource Font.Size.Caption}"
                            Foreground="{DynamicResource Brush.TextSecondary}"
                            VerticalAlignment="Center"
-                           Margin="0,0,8,0" />
+                           Margin="0,0,8,0"
+                           IsEnabled="{Binding ManualSizingEnabled}" />
 
                 <Button Content="&#xE738;"
                         FontFamily="Segoe MDL2 Assets"
@@ -230,7 +279,8 @@
                            VerticalAlignment="Center"
                            TextAlignment="Center"
                            MinWidth="48"
-                           Margin="4,0" />
+                           Margin="4,0"
+                           IsEnabled="{Binding ManualSizingEnabled}" />
 
                 <Button Content="&#xE710;"
                         FontFamily="Segoe MDL2 Assets"

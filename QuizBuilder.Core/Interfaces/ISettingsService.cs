@@ -368,6 +368,21 @@ public sealed class QuizSettings
     public const double FlashCardTextScaleDefault = 1.0;
     public const double FlashCardTextScaleStep = 0.25;
 
+    /// <summary>
+    /// When true (default), study/flash card text auto-fits to fill the card's
+    /// blank space without clipping (a short card gets large text, a long one
+    /// shrinks to fit). When false, the card uses the fixed
+    /// <see cref="FlashCardTextScale"/> multiplier (the manual -/+ zoom). Nullable
+    /// with no required attribute so older settings files load (defaulting on).
+    /// </summary>
+    public bool FlashCardAutoFitText { get; set; } = true;
+
+    /// <summary>
+    /// Upper bound on the auto-fit font size in DIP, so a one-word card doesn't
+    /// become a billboard. The auto-fit scales UP to this and never clips.
+    /// </summary>
+    public const double FlashCardAutoFitMaxFontSize = 72.0;
+
     /// <summary>Section id -> question count, when SelectionMode is ExactCountPerSection.</summary>
     public Dictionary<string, int> QuestionCountPerSection { get; set; } = new();
 

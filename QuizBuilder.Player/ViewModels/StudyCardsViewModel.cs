@@ -92,6 +92,34 @@ public partial class StudyCardsViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Auto-fit font size for the current face: larger for short cards, smaller
+    /// for long ones, so the text fills the card without being cut off. A simple
+    /// length-based heuristic (there is no Viewbox-for-text on MAUI); the view
+    /// keeps a ScrollView as a safety net so a very long card can never clip.
+    /// Mirrors the desktop "auto-fit" intent for the mobile flash cards.
+    /// </summary>
+    public double FaceFontSize
+    {
+        get
+        {
+            var len = FaceText?.Trim().Length ?? 0;
+            // Buckets tuned for a phone card: very short terms get big type;
+            // long passages settle near body size. Clamped at both ends.
+            double size = len switch
+            {
+                <= 12  => 40,
+                <= 30  => 34,
+                <= 60  => 28,
+                <= 120 => 24,
+                <= 220 => 20,
+                <= 400 => 17,
+                _      => 15,
+            };
+            return size;
+        }
+    }
+
     /// <summary>Image bytes for the face currently showing, or null. Resolved
     /// through the package so the byte[]-to-ImageSource converter can render it,
     /// exactly as the take screen resolves question images.</summary>
@@ -177,6 +205,7 @@ public partial class StudyCardsViewModel : ObservableObject
     private void RaiseFaceChanged()
     {
         OnPropertyChanged(nameof(FaceText));
+        OnPropertyChanged(nameof(FaceFontSize));
         OnPropertyChanged(nameof(FaceImage));
         OnPropertyChanged(nameof(FaceLabel));
         OnPropertyChanged(nameof(ShowingBack));

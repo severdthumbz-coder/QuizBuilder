@@ -51,14 +51,20 @@ public sealed class FlashCardsViewModel : ViewModelBase
         PreviousCommand = new RelayCommand(Previous, () => _deck.CanGoPrevious);
         ShuffleCommand = new RelayCommand(Shuffle, () => _deck.CanShuffle);
 
+        // Manual zoom is only meaningful when auto-fit is OFF; the CanExecute
+        // checks reflect that so the buttons grey out in auto-fit mode.
         BiggerTextCommand = new RelayCommand(
             () => AdjustTextScale(+QuizSettings.FlashCardTextScaleStep),
-            () => TextScale < QuizSettings.FlashCardTextScaleMax);
+            () => !AutoFitText && TextScale < QuizSettings.FlashCardTextScaleMax);
 
         SmallerTextCommand = new RelayCommand(
             () => AdjustTextScale(-QuizSettings.FlashCardTextScaleStep),
-            () => TextScale > QuizSettings.FlashCardTextScaleMin);
+            () => !AutoFitText && TextScale > QuizSettings.FlashCardTextScaleMin);
+
+        ToggleAutoFitCommand = new RelayCommand(ToggleAutoFit);
     }
+
+    public RelayCommand ToggleAutoFitCommand { get; }
 
     public RelayCommand FlipCommand { get; }
     public RelayCommand NextCommand { get; }
@@ -87,6 +93,36 @@ public sealed class FlashCardsViewModel : ViewModelBase
 
     /// <summary>Caption text scales too, or the labels look lost on a big card.</summary>
     public double CardCaptionSize => Math.Round(_theme.Current.Typography.Caption * TextScale);
+
+    /// <summary>
+    /// When true, the card text auto-fits to fill the card (a Viewbox in the view
+    /// does the scaling); the manual -/+ zoom is inactive. Persisted.
+    /// </summary>
+    public bool AutoFitText
+    {
+        get => _settings.Current.Quiz.FlashCardAutoFitText;
+        set
+        {
+            if (_settings.Current.Quiz.FlashCardAutoFitText == value) return;
+            _settings.Current.Quiz.FlashCardAutoFitText = value;
+            _settings.Save();
+            OnPropertyChanged(nameof(AutoFitText));
+            OnPropertyChanged(nameof(ManualSizingEnabled));
+            OnPropertyChanged(nameof(AutoFitLabel));
+            RelayCommand.RaiseCanExecuteChanged();   // refresh -/+ CanExecute
+        }
+    }
+
+    /// <summary>Convenience inverse for binding the manual-zoom controls' enabled state.</summary>
+    public bool ManualSizingEnabled => !AutoFitText;
+
+    /// <summary>Label for the auto-fit toggle button.</summary>
+    public string AutoFitLabel => AutoFitText ? "Auto-fit: On" : "Auto-fit: Off";
+
+    /// <summary>Upper bound (DIP) the auto-fit Viewbox may scale the text up to.</summary>
+    public double AutoFitMaxFontSize => QuizSettings.FlashCardAutoFitMaxFontSize;
+
+    private void ToggleAutoFit() => AutoFitText = !AutoFitText;
 
     /// <summary>Shown next to the size buttons, e.g. "150%".</summary>
     public string TextScaleLabel =>

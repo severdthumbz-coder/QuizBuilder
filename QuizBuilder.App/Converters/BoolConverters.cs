@@ -46,6 +46,20 @@ public sealed class BoolToStringConverter : IValueConverter
 }
 
 /// <summary>
+/// True -> Uniform, False -> None. Drives a Viewbox so one card template serves
+/// both modes: auto-fit (Uniform scales the text to fill the card's text area) and
+/// manual zoom (None renders the text at the user-chosen CardFontSize).
+/// </summary>
+public sealed class BoolToStretchConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => value is true ? Stretch.Uniform : Stretch.None;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => throw new NotSupportedException("One-way only.");
+}
+
+/// <summary>
 /// Picks one of two brushes by a boolean, resolved from the app's theme
 /// resources at convert time rather than baked in. Used to tint the feature
 /// status glyph without hardcoding a colour that would ignore the theme.

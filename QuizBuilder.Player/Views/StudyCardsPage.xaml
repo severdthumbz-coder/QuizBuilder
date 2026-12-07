@@ -51,8 +51,12 @@
                                Aspect="AspectFit"
                                MaximumHeightRequest="220"
                                IsVisible="{Binding FaceImage, Converter={StaticResource HasBytes}}" />
+                        <!-- FontSize is auto-fit by the VM (bigger for short cards,
+                             smaller for long) so the text fills the card; the
+                             ScrollView above is the safety net against clipping. -->
                         <Label Text="{Binding FaceText}"
                                Style="{StaticResource Headline}"
+                               FontSize="{Binding FaceFontSize}"
                                HorizontalTextAlignment="Center" />
                     </VerticalStackLayout>
                 </ScrollView>
