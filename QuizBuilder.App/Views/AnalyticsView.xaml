@@ -172,16 +172,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- Timing note (per-question timing arrives with the paged take mode) -->
-            <Border Style="{StaticResource Card}"
-                    Visibility="{Binding HasTimingData, Converter={StaticResource BoolVisInv}}">
-                <StackPanel>
-                    <TextBlock Text="Time per section &amp; question" Style="{StaticResource Heading}" />
-                    <TextBlock Text="Detailed timing (how long you spend on each section and question) will appear here once it's being recorded. The overall time per attempt is shown under Progress above."
-                               Style="{StaticResource Hint}" Margin="0" />
-                </StackPanel>
-            </Border>
-
         </StackPanel>
     </ScrollViewer>
 </UserControl>

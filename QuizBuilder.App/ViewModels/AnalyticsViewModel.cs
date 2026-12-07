@@ -138,8 +138,6 @@ public sealed class AnalyticsViewModel : ViewModelBase
         && Statistics.Projection.AttemptsToPass is null
         && Statistics.Projection.StudyMinutes is not null;
 
-    public bool HasTimingData => Statistics.HasTimingData;
-
     public string RetakeLabel => WeakSections.Count switch
     {
         0 => "Retake trouble areas",
@@ -188,7 +186,6 @@ public sealed class AnalyticsViewModel : ViewModelBase
         OnPropertyChanged(nameof(ProjectionAttemptsText));
         OnPropertyChanged(nameof(ProjectionStudyText));
         OnPropertyChanged(nameof(ShowNoTrendNote));
-        OnPropertyChanged(nameof(HasTimingData));
         OnPropertyChanged(nameof(RetakeLabel));
         RelayCommand.RaiseCanExecuteChanged();
     }

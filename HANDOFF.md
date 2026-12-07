@@ -1,9 +1,22 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 68 (stage `quizbuilder-analytics`)
-**Deliverable:** `QuizBuilder v0.26.0.68.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b68 adds a desktop Analytics tab: progress, areas-to-improve (per-section accuracy),
-retake-trouble-areas, and a rough time-to-pass estimate (J-requested). Phase 1 of the analytics work.**
+**Last shipped:** v0.26.0 build 69 (stage `quizbuilder-analytics`)
+**Deliverable:** `QuizBuilder v0.26.0.69.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b69 removes the Analytics "Time per section & question (coming soon)" card. J's call:
+quiz-taking isn't a speedrun, so per-question timing is OFF the roadmap. Only total-attempt time
+(under Progress) remains as a time stat.** Change is UI-only: removed the card from AnalyticsView and
+the now-unused `AnalyticsViewModel.HasTimingData`. Core `SecondsSpent`/`HasTimingData`/`TotalSeconds`
+left in place (nullable, recorded as null, tested) -- dormant and harmless, no UI or roadmap implies a
+per-question stopwatch. b68 changelog line about "groundwork for per-question timing" was removed.
+**[LESSON] don't let a metric's availability drive the product: just because per-item timing CAN be
+captured doesn't mean it should be surfaced -- it would push speed over learning. The right time stat
+here is pace per attempt, not per question.**
+
+validate.py: ALL 14 PASS.
+
+---
+
+### Earlier status (b68): desktop Analytics tab -- progress, areas-to-improve (per-section accuracy), retake-trouble-areas, and a rough time-to-pass estimate.
 
 **Scope (J chose "phased: stats screen first"):** this round = the screen from EXISTING data + start
 capturing section tags. Deferred to next round: surfacing per-question/section TIMING views, and Android

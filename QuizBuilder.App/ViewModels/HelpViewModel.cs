@@ -122,11 +122,15 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 69, "2026-12-07", new[]
+        {
+            "Tidied the Analytics tab: removed the placeholder timing panel. Quiz-taking isn't a speed test, so there's no per-question stopwatch — the time stat that matters, your overall time per attempt, stays under Progress.",
+        }),
         new VersionEntry("0.26.0", 68, "2026-12-07", new[]
         {
             "New Analytics tab. It shows your progress on a quiz (latest / average / best, pass-fail, average time), an “Areas to improve” breakdown of accuracy by section (weakest first), and a one-click “Retake trouble areas” that takes you to practise the questions you've been getting wrong.",
             "The Analytics tab also gives a rough “time to pass” estimate — how many more attempts at your current rate of improvement, plus how much focused study on your weak areas — clearly labelled as an estimate from your attempt history.",
-            "Attempts now record which section each question came from, so the per-section analytics build up over time. (Groundwork for detailed per-question timing is in place; the timing view comes in a later build.)",
+            "Attempts now record which section each question came from, so the per-section analytics build up over time.",
         }),
         new VersionEntry("0.26.0", 67, "2026-12-07", new[]
         {
