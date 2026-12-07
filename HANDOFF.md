@@ -1,9 +1,27 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 66 (stage `quizbuilder-flashcard-autofit`)
-**Deliverable:** `QuizBuilder v0.26.0.66.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b66 auto-fits flash-card text to fill the card (desktop + Android), with a desktop
-on/off toggle (J-requested).**
+**Last shipped:** v0.26.0 build 67 (stage `quizbuilder-release-publisher`)
+**Deliverable:** `QuizBuilder v0.26.0.67.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b67 adds a GitHub Release publisher script (J-requested). Dev tooling; no app change.**
+
+**`publish-release.ps1` + `publish-release.bat`:** reads version.json -> tag `v<maj.min.pat.build>`,
+locates the desktop zip (`..\..\archives\QuizBuilder v<ver>.zip`, newest-fallback) and the signed APK
+(`QuizBuilder.Player\bin\<cfg>\net10.0-android\*-Signed.apk`, staged to a version-named temp file),
+then `gh release create <tag> <zip> <apk> --generate-notes` (or `gh release upload --clobber` when the
+release exists and `-Force`). Flags: `-Build` (runs build.bat + build-android.ps1 first), `-Draft`,
+`-Prerelease`, `-Force`, `-Repo owner/name`, `-AndroidConfiguration Debug|Release`, `-Target <branch|sha>`.
+`.bat` passthrough: build / release / draft / prerelease / force / repo= / target=.
+Preconditions checked up front: `gh` present + `gh auth status` (stderr-trap neutralised with
+EAP='Continue', same discipline as the JDK/build probes). gh tags at the remote default branch's HEAD,
+so the note tells the user to push the build commit first or use -Target.
+**[NOTE] validate.py's batch-CRLF check caught the new .bat shipping LF endings -> converted both new
+scripts to CRLF. The check earns its keep.**
+
+validate.py: ALL 14 PASS.
+
+---
+
+### Earlier status (b66): auto-fit flash-card text to fill the card (desktop + Android), with a desktop on/off toggle.
 
 **Desktop (`FlashCardsView.xaml` + `FlashCardsViewModel` + `BoolToStretchConverter`):** each card face
 was a centre-aligned StackPanel; now a 3-row Grid (caption / `*` text / image) that FILLS the card, and

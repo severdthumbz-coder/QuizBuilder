@@ -122,6 +122,10 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 67, "2026-12-07", new[]
+        {
+            "Added a one-step release publisher (publish-release.ps1 / .bat) that creates a GitHub Release from version.json and uploads both the desktop app zip and the signed Android APK. Run “publish-release.bat build” to build both and publish in one go. (Developer tooling; no change to the app itself.)",
+        }),
         new VersionEntry("0.26.0", 66, "2026-12-07", new[]
         {
             "Flash cards now auto-fit their text to fill the card. A short card shows large, easy-to-read text; a long one shrinks just enough to fit without being cut off. There's an “Auto-fit” toggle beside the text-size buttons — turn it off to set the size yourself with the −/+ zoom as before.",
