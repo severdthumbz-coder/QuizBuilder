@@ -124,7 +124,7 @@ public sealed class TakeQuestionViewModel : ViewModelBase
         _checkedCorrect = result.IsCorrect;   // null for an essay (no auto verdict)
 
         IsChecked = true;
-        CheckCommand.RaiseCanExecuteChanged();
+        RelayCommand.RaiseCanExecuteChanged();   // static: refreshes command CanExecute
 
         OnPropertyChanged(nameof(VerdictText));
         OnPropertyChanged(nameof(VerdictIsCorrect));

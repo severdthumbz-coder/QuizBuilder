@@ -1,4 +1,5 @@
 using QuizBuilder.Core.Interfaces;
+using QuizBuilder.Core.Models;
 using QuizBuilder.Core.Services;
 using QuizBuilder.Player.Models;
 
@@ -33,10 +34,18 @@ public sealed class QuizSessionService
     // can save a sitting partway and the Home screen can list and resume them.
     private readonly IPausedAttemptService _paused;
 
-    public QuizSessionService(IAttemptHistoryService history, IPausedAttemptService paused)
+    // Study-day log for the streak calendar. A study day = any real study
+    // activity; finishing a sitting counts, exactly as the desktop treats it.
+    private readonly IStudyActivityStore _activity;
+
+    public QuizSessionService(
+        IAttemptHistoryService history,
+        IPausedAttemptService paused,
+        IStudyActivityStore activity)
     {
         _history = history;
         _paused = paused;
+        _activity = activity;
     }
 
     // The paused-attempt id the current sitting was resumed from, if any. Set by
@@ -130,6 +139,59 @@ public sealed class QuizSessionService
         return take;
     }
 
+    /// <summary>
+    /// Starts a practice sitting of just the questions the current taker has been
+    /// getting wrong, newest-history first. Returns null when there are none to
+    /// practise. Builds a transient one-section document of CLONES (so the live
+    /// quiz is never mutated) that keeps the quiz's identity, so the attempt still
+    /// records against the same quiz in history -- mirrors the desktop behaviour.
+    /// </summary>
+    public TakeSession? StartPractice()
+    {
+        if (Loaded is null)
+            throw new InvalidOperationException("No quiz has been loaded.");
+
+        var attempts = _history.ForQuizAndTaker(Loaded.Document.Id, CurrentTakerEmailKey);
+        var wrong = WrongAnswerSelector.SelectWrongQuestions(Loaded.Document, attempts);
+        if (wrong.Count == 0) return null;
+
+        var practice = new QuizDocument
+        {
+            Id = Loaded.Document.Id,            // same identity -> unified history
+            Title = Loaded.Document.Title,
+            ThemeId = Loaded.Document.ThemeId,
+            CustomTheme = Loaded.Document.CustomTheme,
+        };
+        var section = new Section { Title = "Practice: wrong answers" };
+        foreach (var q in wrong) section.Questions.Add(q.Clone());
+        practice.Sections.Add(section);
+        practice.SectionDisplayOrder.Add(section.Id);
+
+        var quiz = _compiler.Compile(practice, _settings, Environment.TickCount);
+        var questions = quiz.Sections.SelectMany(s => s.Questions).ToList();
+        var take = new TakeSession { Quiz = quiz, Questions = questions };
+
+        foreach (var cq in questions)
+        {
+            if (cq.Question is Core.Models.SequenceQuestion && cq.SequencePresentation is { } pres)
+                take.AnswerFor(cq).SequenceAnswer.AddRange(pres);
+        }
+
+        Take = take;
+        _resumedFromId = null;
+        _resumeOffsetSeconds = 0;
+        return take;
+    }
+
+    /// <summary>How many questions the current taker has wrong (for the button label
+    /// and enabling). Cheap enough to call from the Analytics VM.</summary>
+    public int WrongAnswerCount()
+    {
+        if (Loaded is null) return 0;
+        var attempts = _history.ForQuizAndTaker(Loaded.Document.Id, CurrentTakerEmailKey);
+        return WrongAnswerSelector.SelectWrongQuestions(Loaded.Document, attempts).Count;
+    }
+
     /// <summary>Grades the current take and stores the result.</summary>
     public AttemptResult Submit(bool timedOut = false)
     {
@@ -151,6 +213,10 @@ public sealed class QuizSessionService
                 result,
                 Identity?.Email,
                 Identity?.FullName));
+
+        // Finishing a quiz is study activity -> counts toward the streak. Swallow
+        // a write failure (same best-effort stance as history above).
+        try { _activity.RecordToday(); } catch { /* best-effort */ }
 
         // A resumed sitting that reaches submission is finished, so its paused
         // snapshot is stale and should not linger in the resume list.

@@ -705,6 +705,35 @@ def check_editor_commit_trigger():
         ok(f"{checked} common editor field(s) commit on PropertyChanged")
 
 
+def check_static_command_refresh():
+    """
+    [15] RelayCommand.RaiseCanExecuteChanged is called statically, not on an
+    instance.
+
+    This project's RelayCommand.RaiseCanExecuteChanged() is a STATIC method
+    (it calls CommandManager.InvalidateRequerySuggested, refreshing all commands).
+    Calling it through a command instance -- `SomeCommand.RaiseCanExecuteChanged()`
+    -- is a C# compile error (CS0176) that only surfaces in CI, since there's no
+    .NET SDK locally. b70 shipped exactly that and cost a CI round-trip. Catch it
+    here: flag any `<ident>Command.RaiseCanExecuteChanged(` that isn't the static
+    `RelayCommand.` form.
+    """
+    print("\n[15] Static RelayCommand.RaiseCanExecuteChanged")
+
+    bad = 0
+    for f in sorted(glob.glob(os.path.join(ROOT, "QuizBuilder.App/**/*.cs"), recursive=True)):
+        rel = os.path.relpath(f, ROOT)
+        code = re.sub(r"//.*", "", open(f, encoding="utf-8").read())
+        for m in re.finditer(r"(\w+)\.RaiseCanExecuteChanged\s*\(", code):
+            if m.group(1) != "RelayCommand":
+                bad += 1
+                fail(f"{rel}: '{m.group(0)}' calls a STATIC method on an instance; "
+                     f"use RelayCommand.RaiseCanExecuteChanged() (CS0176 in CI otherwise)")
+
+    if bad == 0:
+        ok("no instance-style RaiseCanExecuteChanged calls")
+
+
 def main():
     print("=" * 60)
     print("  Quiz Builder pre-build validation")
@@ -724,6 +753,7 @@ def main():
     check_datacontext_shadowing()
     check_deterministic_newlines()
     check_editor_commit_trigger()
+    check_static_command_refresh()
 
     print("\n" + "=" * 60)
     if failures:

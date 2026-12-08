@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="QuizBuilder.Player.Views.AnalyticsPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:QuizBuilder.Player.ViewModels"
+    x:Name="Page"
+    x:DataType="vm:AnalyticsViewModel"
+    Title="Analytics">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="20" Spacing="14"
+                             MaximumWidthRequest="640" HorizontalOptions="Center">
+
+            <!-- Empty state -->
+            <Border Style="{StaticResource Card}"
+                    IsVisible="{Binding HasStatistics, Converter={StaticResource InverseBool}}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="No attempts yet" Style="{StaticResource Subtitle}" />
+                    <Label Text="Take this quiz and your progress, areas to improve and a time-to-pass estimate will appear here."
+                           Style="{StaticResource Muted}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Progress -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasStatistics}">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Progress" Style="{StaticResource Subtitle}" />
+                    <Label Text="{Binding AttemptsText}" Style="{StaticResource Muted}" />
+                    <Grid ColumnDefinitions="*,*,*" Margin="0,6,0,0">
+                        <VerticalStackLayout Grid.Column="0">
+                            <Label Text="{Binding LatestText}" Style="{StaticResource Title}" />
+                            <Label Text="Latest" Style="{StaticResource Muted}" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1">
+                            <Label Text="{Binding AverageText}" Style="{StaticResource Title}" />
+                            <Label Text="Average" Style="{StaticResource Muted}" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="2">
+                            <Label Text="{Binding BestText}" Style="{StaticResource Title}" />
+                            <Label Text="Best" Style="{StaticResource Muted}" />
+                        </VerticalStackLayout>
+                    </Grid>
+                    <Label Text="{Binding PassFailText}" Style="{StaticResource Muted}" Margin="0,8,0,0" />
+                    <Label Text="{Binding AverageTimeText}" Style="{StaticResource Muted}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Time to pass -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasProjection}">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="{Binding ProjectionHeadline}" Style="{StaticResource Subtitle}" />
+                    <Label Text="{Binding ProjectionAttemptsText}" Style="{StaticResource Body}"
+                           IsVisible="{Binding ProjectionAttemptsText, Converter={StaticResource NotEmpty}}" />
+                    <Label Text="{Binding ProjectionStudyText}" Style="{StaticResource Body}"
+                           IsVisible="{Binding ProjectionStudyText, Converter={StaticResource NotEmpty}}" />
+                    <Label Text="Your scores aren't trending up yet, so an attempt count can't be estimated — focus on the weak areas below."
+                           Style="{StaticResource Muted}" Margin="0,4,0,0"
+                           IsVisible="{Binding ShowNoTrendNote}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Areas to improve -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasSections}">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Areas to improve" Style="{StaticResource Subtitle}" />
+                    <Label Text="Accuracy by section, weakest first." Style="{StaticResource Muted}" />
+                    <!-- BindableLayout (not CollectionView): the section list is
+                         short and a CollectionView nested in a ScrollView collapses
+                         or double-scrolls on Android. This lays out inline. -->
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Sections}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SectionRow">
+                                <Grid ColumnDefinitions="*,Auto" Padding="0,6">
+                                    <VerticalStackLayout Grid.Column="0">
+                                        <Label Text="{Binding Title}" Style="{StaticResource Body}" />
+                                        <Label Text="{Binding Detail}" Style="{StaticResource Muted}" />
+                                    </VerticalStackLayout>
+                                    <Label Grid.Column="1" Text="{Binding AccuracyText}"
+                                           VerticalOptions="Center" Style="{StaticResource Body}" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Practise wrong answers -->
+            <Button Text="{Binding PracticeLabel}"
+                    Command="{Binding PracticeWrongCommand}"
+                    IsVisible="{Binding HasWrong}"
+                    Style="{StaticResource PrimaryButton}" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

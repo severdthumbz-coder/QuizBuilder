@@ -22,14 +22,19 @@ public partial class ReviewViewModel : ObservableObject
 {
     private readonly QuizSessionService _session;
     private readonly IReviewProgressStore _store;
+    private readonly IStudyActivityStore _activity;
 
     private List<StudyCard> _due = new();
     private int _index;
 
-    public ReviewViewModel(QuizSessionService session, IReviewProgressStore store)
+    public ReviewViewModel(
+        QuizSessionService session,
+        IReviewProgressStore store,
+        IStudyActivityStore activity)
     {
         _session = session;
         _store = store;
+        _activity = activity;
         Rebuild();
     }
 
@@ -149,6 +154,9 @@ public partial class ReviewViewModel : ObservableObject
         var card = _due[_index];
         new ReviewSession(_store, doc).Grade(card.Id, grade);  // advance + persist
         _reviewedAny = true;
+
+        // Reviewing is study activity -> counts toward the streak. Best-effort.
+        try { _activity.RecordToday(); } catch { /* best-effort */ }
 
         _index++;
         ShowingBack = false;

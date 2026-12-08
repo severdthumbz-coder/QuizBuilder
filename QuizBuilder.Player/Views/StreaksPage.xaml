@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="QuizBuilder.Player.Views.StreaksPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="clr-namespace:QuizBuilder.Player.ViewModels"
+    x:DataType="vm:StreaksViewModel"
+    Title="Study streak">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="20" Spacing="16" MaximumWidthRequest="560" HorizontalOptions="Center">
+
+            <!-- Empty state -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasActivity, Converter={StaticResource InverseBool}}">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="No study days yet" Style="{StaticResource Headline}" FontSize="18" />
+                    <Label Text="Take a quiz or run a review session and your streak starts building here."
+                           Style="{StaticResource Muted}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Current / longest -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasActivity}">
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                    <VerticalStackLayout Grid.Column="0" Spacing="2">
+                        <Label Text="{Binding Current}" Style="{StaticResource Headline}" FontSize="28" />
+                        <Label Text="Current streak" Style="{StaticResource Muted}" FontSize="12" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="2">
+                        <Label Text="{Binding Longest}" Style="{StaticResource Headline}" FontSize="28" />
+                        <Label Text="Longest" Style="{StaticResource Muted}" FontSize="12" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="2" Spacing="2">
+                        <Label Text="{Binding TotalDays}" Style="{StaticResource Headline}" FontSize="28" />
+                        <Label Text="Total days" Style="{StaticResource Muted}" FontSize="12" />
+                    </VerticalStackLayout>
+                </Grid>
+            </Border>
+
+            <!-- Calendar -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasActivity}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="{Binding MonthLabel}" Style="{StaticResource FieldLabel}" />
+
+                    <!-- Weekday headings -->
+                    <HorizontalStackLayout BindableLayout.ItemsSource="{Binding WeekdayHeadings}" Spacing="0" HorizontalOptions="Fill">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Label Text="{Binding .}" Style="{StaticResource Muted}" FontSize="12"
+                                       WidthRequest="40" HorizontalTextAlignment="Center" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </HorizontalStackLayout>
+
+                    <!-- Day grid: wraps every 7 cells. -->
+                    <FlexLayout BindableLayout.ItemsSource="{Binding Days}"
+                                Wrap="Wrap" Direction="Row" AlignItems="Center" JustifyContent="Start">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:StreakDay">
+                                <Border WidthRequest="40" HeightRequest="40" Margin="0"
+                                        StrokeThickness="0"
+                                        BackgroundColor="{AppThemeBinding Light=Transparent, Dark=Transparent}">
+                                    <Border.Triggers>
+                                        <DataTrigger TargetType="Border" Binding="{Binding HasActivity}" Value="True">
+                                            <Setter Property="BackgroundColor"
+                                                    Value="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource PrimaryDark}}" />
+                                        </DataTrigger>
+                                    </Border.Triggers>
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="8" />
+                                    </Border.StrokeShape>
+                                    <Label Text="{Binding DayNumber}"
+                                           HorizontalOptions="Center" VerticalOptions="Center"
+                                           FontSize="13" />
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </FlexLayout>
+
+                    <Label Text="Filled days are days you studied. Keep the run going!"
+                           Style="{StaticResource Muted}" FontSize="12" />
+                </VerticalStackLayout>
+            </Border>
+
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

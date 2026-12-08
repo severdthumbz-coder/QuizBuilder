@@ -53,6 +53,11 @@ public static class MauiProgram
         builder.Services.AddSingleton<IReviewProgressStore>(
             _ => new ReviewProgressStore(FileSystem.AppDataDirectory));
 
+        // Study-day log for the streak calendar, stored in the app sandbox like
+        // the other Player data stores.
+        builder.Services.AddSingleton<IStudyActivityStore>(
+            _ => new StudyActivityStore(FileSystem.AppDataDirectory));
+
         // --- View models (transient: a fresh VM per navigation) ---
         builder.Services.AddTransient<IdentityViewModel>();
         builder.Services.AddTransient<LibraryViewModel>();
@@ -62,6 +67,8 @@ public static class MauiProgram
         builder.Services.AddTransient<StudyCardsViewModel>();
         builder.Services.AddTransient<ReviewViewModel>();
         builder.Services.AddTransient<HistoryViewModel>();
+        builder.Services.AddTransient<AnalyticsViewModel>();
+        builder.Services.AddTransient<StreaksViewModel>();
         builder.Services.AddTransient<AttemptDetailViewModel>();
 
         // --- Pages (transient, resolved with their VM injected) ---
@@ -73,6 +80,8 @@ public static class MauiProgram
         builder.Services.AddTransient<StudyCardsPage>();
         builder.Services.AddTransient<ReviewPage>();
         builder.Services.AddTransient<HistoryPage>();
+        builder.Services.AddTransient<AnalyticsPage>();
+        builder.Services.AddTransient<StreaksPage>();
         builder.Services.AddTransient<AttemptDetailPage>();
 
 #if DEBUG

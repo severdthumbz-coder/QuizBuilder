@@ -114,6 +114,6 @@ public static class PlayerTourContent
 
         new TourStep(
             "See how you did",
-            "“View history” lists your past attempts. Open one to review each question with your answer, the correct answer, and — when the author wrote one — an explanation of why. You can replay this tour any time from the home screen."),
+            "“View history” lists your past attempts; open one to review each question with your answer, the correct answer, and any explanation. “Analytics” shows your progress, which sections to work on, a time-to-pass estimate, and a one-tap way to practise the questions you keep getting wrong. You can replay this tour any time from the home screen."),
     };
 }

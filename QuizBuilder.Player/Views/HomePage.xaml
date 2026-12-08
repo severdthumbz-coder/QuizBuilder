@@ -98,6 +98,16 @@
                         Text="View history"
                         Style="{StaticResource SecondaryButton}"
                         Command="{Binding HistoryCommand}" />
+
+                    <Button
+                        Text="Analytics"
+                        Style="{StaticResource SecondaryButton}"
+                        Command="{Binding AnalyticsCommand}" />
+
+                    <Button
+                        Text="Study streak"
+                        Style="{StaticResource SecondaryButton}"
+                        Command="{Binding StreaksCommand}" />
                 </VerticalStackLayout>
             </Border>
 

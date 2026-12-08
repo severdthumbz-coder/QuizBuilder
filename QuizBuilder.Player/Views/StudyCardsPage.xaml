@@ -14,17 +14,24 @@
         <Border Grid.Row="0" Style="{StaticResource Card}" IsVisible="{Binding CanChooseSource}">
             <VerticalStackLayout Spacing="8">
                 <Label Text="Review" Style="{StaticResource FieldLabel}" />
-                <HorizontalStackLayout Spacing="8">
-                    <Button Text="Both"
+                <!-- Equal-width columns so all three fit the screen; a fixed
+                     horizontal row let the widest ("Study cards") overflow and
+                     clip on the right. Smaller font + tight padding keeps the
+                     labels readable on narrow phones. -->
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                    <Button Grid.Column="0" Text="Both"
                             Command="{Binding SetSourceCommand}" CommandParameter="both"
+                            FontSize="14" Padding="4,0"
                             Style="{StaticResource SecondaryButton}" />
-                    <Button Text="Questions"
+                    <Button Grid.Column="1" Text="Questions"
                             Command="{Binding SetSourceCommand}" CommandParameter="quiz"
+                            FontSize="14" Padding="4,0"
                             Style="{StaticResource SecondaryButton}" />
-                    <Button Text="Study cards"
+                    <Button Grid.Column="2" Text="Study cards"
                             Command="{Binding SetSourceCommand}" CommandParameter="cards"
+                            FontSize="14" Padding="4,0"
                             Style="{StaticResource SecondaryButton}" />
-                </HorizontalStackLayout>
+                </Grid>
             </VerticalStackLayout>
         </Border>
 

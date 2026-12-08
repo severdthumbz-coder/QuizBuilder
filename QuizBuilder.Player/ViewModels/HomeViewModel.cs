@@ -229,6 +229,23 @@ public partial class HomeViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task AnalyticsAsync()
+    {
+        if (!HasQuiz)
+        {
+            StatusMessage = "Load a quiz first.";
+            return;
+        }
+
+        await Shell.Current.GoToAsync("analytics");
+    }
+
+    /// <summary>Study-streak calendar. Not tied to a loaded quiz -- it's your
+    /// overall study activity, so it's always available.</summary>
+    [RelayCommand]
+    private async Task StreaksAsync() => await Shell.Current.GoToAsync("streaks");
+
+    [RelayCommand]
     private async Task ResumeAsync(PausedRow? row)
     {
         if (row is null || !HasQuiz) return;

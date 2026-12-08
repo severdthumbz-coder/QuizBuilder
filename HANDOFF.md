@@ -1,9 +1,66 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 70 (stage `quizbuilder-instant-feedback`)
-**Deliverable:** `QuizBuilder v0.26.0.70.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b70 adds immediate per-question feedback (study mode), desktop. J asked to pick the top
-1-2 from a feature list; this is #1.**
+**Last shipped:** v0.26.0 build 72 (stage `quizbuilder-ci-fix`)
+**Deliverable:** `QuizBuilder v0.26.0.72.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b72 FIXES THE CI COMPILE BREAK from b70 (which b71 also carried), so the desktop/iOS
+builds actually compile. No feature change -- it carries b70 (immediate feedback) + b71 (Android
+analytics, streaks, Study-cards clip fix). Build b72; skip the broken b70/b71.**
+
+**The break:** `TakeQuizViewModel.CheckThisAnswer` called `CheckCommand.RaiseCanExecuteChanged()` --
+but `RelayCommand.RaiseCanExecuteChanged()` is STATIC (CS0176). Only `app-build`/`ios-build` caught it
+(core-tests + android-build happened to pass); no .NET SDK locally so validate.py had to grow a check.
+Fix: call `RelayCommand.RaiseCanExecuteChanged()` statically. **New validate.py check [15]** flags any
+`<ident>Command.RaiseCanExecuteChanged(` that isn't the `RelayCommand.` static form -- verified it fails
+on the bad line and passes on the fix. validate.py now has 15 checks.
+**[LESSON] a static method called on an instance is CS0176 -- invisible to Linux-only tooling until CI.
+When a shipped build breaks CI on a specific compiler rule, encode that rule in validate.py so the whole
+class is caught pre-push, not just the one instance.**
+
+**b70+b71 content still in this build (see entries below).** validate.py: ALL 15 PASS.
+
+---
+
+### Earlier status (b71): Analytics + practice-wrong-answers AND study streaks on the ANDROID player, and the clipped "Study cards" button fix.
+
+**Study streaks (Android, this pass):** reuses Core `StudyStreakService` + `StudyActivityStore` (the
+store takes an override dir -> `FileSystem.AppDataDirectory`, registered in MauiProgram). A study day is
+recorded on quiz submit (`QuizSessionService`, injected `IStudyActivityStore`, best-effort try/catch) and
+on each spaced-repetition grade (`ReviewViewModel`, same). New `StreaksViewModel` (CommunityToolkit;
+`Summarize` + `MonthCells`, pads the month to a Sunday-first grid) + `StreaksPage.xaml` (summary tiles +
+FlexLayout wrap calendar, filled cells = study days). Route "streaks", DI, Home button + `StreaksCommand`.
+Both changed ctors (QuizSessionService, ReviewViewModel) are DI-resolved only -- no direct `new` sites.
+
+**Clip fix (Android):** the flash-cards Review row ("Both / Questions / Study cards") was a
+`HorizontalStackLayout` (fixed row) so the widest label overflowed and clipped. Now a `*,*,*` Grid with
+`FontSize=14` + tight padding -- equal columns always fit. `StudyCardsPage.xaml`.
+
+**[NOTE] Analytics parity was already built in a PRIOR session (b71 base) -- my context was compacted so
+I re-verified before adding. Lesson lived out: check what the Player already has before "porting" it.**
+
+**All MAUI/Player code -- CI is the only build/gate (no Android SDK locally).** Reuses shared Core
+(`QuizStatisticsService`, `WrongAnswerSelector`), so no new analytics math.
+- `QuizSessionService.StartPractice()` -- builds a transient one-section doc of CLONES of the taker's
+  wrong questions (`WrongAnswerSelector.SelectWrongQuestions` on `ForQuizAndTaker`), keeps the quiz Id so
+  history stays unified, compiles + starts a take. Mirrors desktop `CompileWrongAnswersPaper`. Plus
+  `WrongAnswerCount()` for the button. (Added `using QuizBuilder.Core.Models;` -- no clash, Player.Models
+  only has TakeSession/TakerIdentity.)
+- `AnalyticsViewModel` (CommunityToolkit, Attach/Detach on history like HistoryViewModel) +
+  `AnalyticsPage.xaml` -- Progress / Time-to-pass / Areas-to-improve / "Practise wrong answers" button.
+  Route "analytics" (AppShell), DI (MauiProgram), Home button + `AnalyticsCommand` (HomeViewModel/Page).
+- **[MAUI TRAP AVOIDED]** the section list uses `BindableLayout` on a VerticalStackLayout, NOT a
+  CollectionView -- a CollectionView nested in the page's ScrollView collapses/double-scrolls on Android.
+- Player uses its fixed default `QuizSettings` (so PassPercentage = the mark it already grades against;
+  projection is consistent). Tour's "See how you did" step now mentions Analytics.
+
+**Deferred (parity phase 3):** ~~study streaks~~ (DONE this build). Remaining: immediate-feedback study
+mode on Android (desktop got it in b70); a quick light/dark toggle. Old note kept for context below.
+**Was deferred (parity phase 2, now done):** study streaks / review calendar on Android (Core `StudyStreakService`/
+`StudyActivityStore` exist and are reusable); and surfacing immediate-feedback (b70) on Android if wanted.
+
+**Prior (b70):** immediate per-question feedback on desktop (`QuizGrader.GradeOne`, `InstantFeedback`
+setting, Check button). Dark mode NOT built -- "Dark Exam" theme already exists.
+
+validate.py: ALL 14 PASS (desktop; Player verified by CI compile).
 
 **Immediate feedback:** `QuizSettings.InstantFeedback` (default false, nullable-safe). When on AND the
 quiz is NOT timed, each `TakeQuestionViewModel` gets an instant grader and a `CheckCommand`:

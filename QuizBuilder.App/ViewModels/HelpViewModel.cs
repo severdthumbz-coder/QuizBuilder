@@ -122,6 +122,16 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 72, "2026-12-07", new[]
+        {
+            "Build fix: the immediate-feedback “Check answer” code from b70 didn't compile in CI (a static method was called the wrong way), so b70 and b71 never produced a desktop build. This build fixes that — it carries everything from b70 and b71 (immediate feedback, Android analytics, study streaks, the Study-cards button fix) and actually builds.",
+        }),
+        new VersionEntry("0.26.0", 71, "2026-12-07", new[]
+        {
+            "The Android player now has an Analytics screen, matching the desktop: your progress on a quiz, accuracy by section (areas to improve), a rough time-to-pass estimate, and a one-tap “Practise wrong answers” that re-tests just the questions you've been missing. Reachable from the home screen.",
+            "Android: added a Study streak screen (“Study streak” on the home screen) with your current and longest streak and a calendar of the days you studied, matching the desktop. Finishing a quiz or running a review on the phone now counts toward your streak.",
+            "Android: fixed the “Study cards” button in the flash-cards Review row getting cut off — the three buttons now share the width evenly and always fit.",
+        }),
         new VersionEntry("0.26.0", 70, "2026-12-07", new[]
         {
             "New study mode: immediate feedback. Turn on “Immediate feedback while taking” in Settings → After completion, and each question gets a “Check answer” button during the sitting that tells you right away whether you got it right and shows the explanation — great for learning rather than testing. It's turned off automatically for timed quizzes, where answers are only revealed at the end.",
