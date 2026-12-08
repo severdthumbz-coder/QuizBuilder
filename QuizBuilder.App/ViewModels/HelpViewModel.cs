@@ -122,6 +122,10 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 70, "2026-12-07", new[]
+        {
+            "New study mode: immediate feedback. Turn on “Immediate feedback while taking” in Settings → After completion, and each question gets a “Check answer” button during the sitting that tells you right away whether you got it right and shows the explanation — great for learning rather than testing. It's turned off automatically for timed quizzes, where answers are only revealed at the end.",
+        }),
         new VersionEntry("0.26.0", 69, "2026-12-07", new[]
         {
             "Tidied the Analytics tab: removed the placeholder timing panel. Quiz-taking isn't a speed test, so there's no per-question stopwatch — the time stat that matters, your overall time per attempt, stays under Progress.",

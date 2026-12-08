@@ -387,9 +387,43 @@
                                         </ContentControl.Style>
                                     </ContentControl>
 
-                                    <!-- Answer explanation, shown after submit when
-                                         the question has one and the setting is on.
-                                         ShowExplanation gates all three conditions. -->
+                                    <!-- Instant feedback (study mode): a Check button
+                                         per question, and the verdict once checked.
+                                         Only present when instant feedback is on and
+                                         the quiz isn't timed. -->
+                                    <StackPanel Orientation="Horizontal"
+                                                Margin="0,12,0,0"
+                                                Visibility="{Binding CanCheck, Converter={StaticResource BoolVis}}">
+                                        <Button Content="Check answer"
+                                                Command="{Binding CheckCommand}"
+                                                Padding="12,6"
+                                                Cursor="Hand"
+                                                FontFamily="{DynamicResource Font.Family}"
+                                                FontSize="{DynamicResource Font.Size.Caption}"
+                                                Visibility="{Binding IsChecked, Converter={StaticResource BoolVisInv}}" />
+                                        <TextBlock Text="{Binding VerdictText}"
+                                                   VerticalAlignment="Center"
+                                                   FontFamily="{DynamicResource Font.Family}"
+                                                   FontSize="{DynamicResource Font.Size.Body}"
+                                                   FontWeight="{DynamicResource Font.Weight.Bold}"
+                                                   Visibility="{Binding ShowVerdict, Converter={StaticResource BoolVis}}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding VerdictIsCorrect}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+
+                                    <!-- Answer explanation, shown after submit (or after
+                                         a per-question Check in instant-feedback mode)
+                                         when the question has one and the setting is on.
+                                         ShowExplanation gates all conditions. -->
                                     <Border Background="{DynamicResource Brush.SurfaceSunken}"
                                             BorderBrush="{DynamicResource Brush.Border}"
                                             BorderThickness="0,0,0,0"

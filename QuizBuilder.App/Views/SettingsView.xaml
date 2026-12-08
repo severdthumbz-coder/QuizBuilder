@@ -268,6 +268,14 @@
                                Style="{StaticResource Hint}"
                                TextWrapping="Wrap"
                                Margin="0,6,0,0" />
+
+                    <CheckBox Content="Immediate feedback while taking (study mode)"
+                              Margin="0,14,0,0"
+                              IsChecked="{Binding InstantFeedback}" />
+                    <TextBlock Text="Adds a &quot;Check answer&quot; button to each question during a sitting, showing whether it's right and its explanation straight away — good for studying. It's turned off automatically for timed quizzes, where answers are only revealed at the end."
+                               Style="{StaticResource Hint}"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,0" />
                 </StackPanel>
             </Border>
 

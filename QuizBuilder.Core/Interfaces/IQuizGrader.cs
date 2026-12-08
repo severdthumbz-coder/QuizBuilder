@@ -156,4 +156,8 @@ public interface IQuizGrader
         QuizSettings settings,
         TimeSpan elapsed,
         bool timedOut);
+
+    /// <summary>Grades one question (for immediate per-question feedback), using
+    /// the same rules as the full grade.</summary>
+    QuestionResult GradeOne(CompiledQuestion compiled, QuestionAnswer answer);
 }

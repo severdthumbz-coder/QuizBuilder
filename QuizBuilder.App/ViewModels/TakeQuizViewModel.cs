@@ -17,17 +17,21 @@ namespace QuizBuilder.App.ViewModels;
 /// </summary>
 public sealed class TakeQuestionViewModel : ViewModelBase
 {
-    public TakeQuestionViewModel(CompiledQuestion compiled, Func<string?, byte[]?> imageResolver, QuestionAnswer? restore = null, bool explanationsEnabled = true)
+    public TakeQuestionViewModel(CompiledQuestion compiled, Func<string?, byte[]?> imageResolver, QuestionAnswer? restore = null, bool explanationsEnabled = true, IQuizGrader? instantGrader = null)
     {
         Compiled = compiled;
         Answer = restore ?? new QuestionAnswer();
         _imageResolver = imageResolver;
         _explanationsEnabled = explanationsEnabled;
+        _instantGrader = instantGrader;
 
         Choices = new ObservableCollection<TakeChoiceViewModel>();
         Blanks = new ObservableCollection<TakeBlankViewModel>();
         Pairs = new ObservableCollection<TakePairViewModel>();
         SequenceItems = new ObservableCollection<TakeSequenceItemViewModel>();
+
+        CheckCommand = new RelayCommand(CheckThisAnswer,
+            () => _instantGrader is not null && !_checked && !IsSubmitted);
 
         Build();
 
@@ -73,11 +77,59 @@ public sealed class TakeQuestionViewModel : ViewModelBase
     public bool HasExplanation => !string.IsNullOrWhiteSpace(Question.Explanation);
 
     /// <summary>
-    /// Whether to show the answer explanation for this question: only after the
-    /// quiz is submitted, only when the setting is on, and only when the author
-    /// actually wrote one. A question with no explanation shows nothing.
+    /// Whether to show the answer explanation for this question: when the setting
+    /// is on, the author wrote one, AND the answer has been revealed -- either by
+    /// submitting the whole quiz, or by the per-question Check in instant-feedback
+    /// mode.
     /// </summary>
-    public bool ShowExplanation => _explanationsEnabled && IsSubmitted && HasExplanation;
+    public bool ShowExplanation => _explanationsEnabled && HasExplanation && (IsSubmitted || _checked);
+
+    // --- instant per-question feedback (study mode) -------------------------- //
+
+    private readonly IQuizGrader? _instantGrader;
+    private bool _checked;
+    private bool? _checkedCorrect;
+
+    /// <summary>The "Check" command, enabled only in instant-feedback mode and
+    /// only until this question is checked or the quiz is submitted.</summary>
+    public RelayCommand CheckCommand { get; }
+
+    /// <summary>True once the taker has checked this question (or it was graded by
+    /// a full submit while instant feedback was on).</summary>
+    public bool IsChecked
+    {
+        get => _checked;
+        private set { if (_checked != value) { _checked = value; OnPropertyChanged(); OnPropertyChanged(nameof(ShowExplanation)); OnPropertyChanged(nameof(ShowVerdict)); } }
+    }
+
+    /// <summary>Whether this question's checked verdict is available to show.</summary>
+    public bool ShowVerdict => IsChecked && _checkedCorrect is not null;
+
+    /// <summary>The verdict text, e.g. "Correct" / "Not quite".</summary>
+    public string VerdictText => _checkedCorrect == true ? "Correct" : "Not quite";
+
+    /// <summary>True for a correct checked answer (drives the verdict colour).</summary>
+    public bool VerdictIsCorrect => _checkedCorrect == true;
+
+    /// <summary>True when instant feedback is available for this question.</summary>
+    public bool CanCheck => _instantGrader is not null;
+
+    private void CheckThisAnswer()
+    {
+        if (_instantGrader is null || _checked) return;
+
+        // Answer is kept current by the control bindings (and CommitSequenceOrder
+        // for sequences), so it's ready to grade as-is.
+        var result = _instantGrader.GradeOne(Compiled, Answer);
+        _checkedCorrect = result.IsCorrect;   // null for an essay (no auto verdict)
+
+        IsChecked = true;
+        CheckCommand.RaiseCanExecuteChanged();
+
+        OnPropertyChanged(nameof(VerdictText));
+        OnPropertyChanged(nameof(VerdictIsCorrect));
+        OnPropertyChanged(nameof(ShowVerdict));
+    }
 
     public string PointsLabel =>
         $"{AttemptRecordBuilder.FormatPoints(Question.Points)} {(Question.Points == 1 ? "point" : "points")}";
@@ -516,7 +568,11 @@ public sealed class TakeQuizViewModel : ViewModelBase
         Questions = new ObservableCollection<TakeQuestionViewModel>(
             quiz.Sections.SelectMany(s => s.Questions).Select((q, i) =>
                 new TakeQuestionViewModel(q, imageResolver, restoreAnswers?.ElementAtOrDefault(i),
-                    _settings.ShowAnswerExplanations)));
+                    _settings.ShowAnswerExplanations,
+                    // Immediate feedback: give each question a Check button that
+                    // grades just itself. Off for a timed quiz -- revealing answers
+                    // mid-sitting defeats a timed exam.
+                    _settings.InstantFeedback && !HasTimeLimit ? _grader : null)));
 
         foreach (var question in Questions)
             question.AnswerChanged += (_, _) => OnPropertyChanged(nameof(ProgressLabel));

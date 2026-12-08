@@ -1,13 +1,28 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 69 (stage `quizbuilder-analytics`)
-**Deliverable:** `QuizBuilder v0.26.0.69.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b69 removes the Analytics "Time per section & question (coming soon)" card. J's call:
-quiz-taking isn't a speedrun, so per-question timing is OFF the roadmap. Only total-attempt time
-(under Progress) remains as a time stat.** Change is UI-only: removed the card from AnalyticsView and
-the now-unused `AnalyticsViewModel.HasTimingData`. Core `SecondsSpent`/`HasTimingData`/`TotalSeconds`
-left in place (nullable, recorded as null, tested) -- dormant and harmless, no UI or roadmap implies a
-per-question stopwatch. b68 changelog line about "groundwork for per-question timing" was removed.
+**Last shipped:** v0.26.0 build 70 (stage `quizbuilder-instant-feedback`)
+**Deliverable:** `QuizBuilder v0.26.0.70.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b70 adds immediate per-question feedback (study mode), desktop. J asked to pick the top
+1-2 from a feature list; this is #1.**
+
+**Immediate feedback:** `QuizSettings.InstantFeedback` (default false, nullable-safe). When on AND the
+quiz is NOT timed, each `TakeQuestionViewModel` gets an instant grader and a `CheckCommand`:
+`QuizGrader.GradeOne(compiled, answer)` (new, on `IQuizGrader`) grades ONE question with the SAME
+`Score` rules as the full grade -- so an instant verdict can never disagree with the final one (pinned
+by `GradeOneAgreesWithTheFullGrade...` test). Checking reveals a verdict ("Correct"/"Not quite", Accent
+vs TextSecondary -- no new theme brushes) and the explanation (`ShowExplanation` now also true when
+`_checked`, not only on submit). Timed quizzes pass a null grader (revealing answers mid-exam defeats
+the timer). Settings UI: a checkbox under "After completion". No fakes implement IQuizGrader, so adding
+the method broke nothing.
+
+**[DECISION] dark mode NOT built -- it already exists.** BuiltInThemes has "Dark Exam" (IsDark=true),
+selectable on the Theme tab; building a dark mode would duplicate it. The real a11y gap is keyboard
+shortcuts in the Take flow, which needs WPF input testing this environment can't do -- offered as a
+focused next build rather than shipped unverified. Only the verifiable feature went in b70.
+
+**Prior (b69):** removed the Analytics "Time per section & question (coming soon)" card -- per-question
+timing is OFF the roadmap (quiz-taking isn't a speedrun). Core `SecondsSpent`/`HasTimingData` remain
+dormant/tested; no UI implies a stopwatch.
 **[LESSON] don't let a metric's availability drive the product: just because per-item timing CAN be
 captured doesn't mean it should be surfaced -- it would push speed over learning. The right time stat
 here is pace per attempt, not per question.**

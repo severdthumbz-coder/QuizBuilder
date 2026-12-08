@@ -109,6 +109,28 @@ public sealed class QuizGrader : IQuizGrader
         return (double)correct / auto.Count * 100;
     }
 
+    /// <summary>
+    /// Grades a SINGLE question, for immediate per-question feedback during a
+    /// sitting. Reuses the exact same <see cref="Score"/> rules the full-paper
+    /// grade uses, so an "instant" verdict can never disagree with the final one.
+    /// An essay needs review and has no auto verdict (IsCorrect null, scored 0).
+    /// </summary>
+    public QuestionResult GradeOne(CompiledQuestion compiled, QuestionAnswer answer)
+    {
+        ArgumentNullException.ThrowIfNull(compiled);
+        ArgumentNullException.ThrowIfNull(answer);
+
+        var needsReview = compiled.Question is EssayQuestion;
+        return new QuestionResult
+        {
+            Question = compiled,
+            Answer = answer,
+            Possible = compiled.Question.Points,
+            NeedsReview = needsReview,
+            Scored = needsReview ? 0 : Score(compiled.Question, answer),
+        };
+    }
+
     // --- Per-type rules -----------------------------------------------------
 
     private static double Score(Question question, QuestionAnswer answer) => question switch

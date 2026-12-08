@@ -491,6 +491,13 @@ public sealed class SettingsViewModel : ViewModelBase
         set { Quiz.ShowAnswerExplanations = value; Save(); OnPropertyChanged(); }
     }
 
+    /// <summary>Study mode: a per-question "Check" button during a sitting.</summary>
+    public bool InstantFeedback
+    {
+        get => Quiz.InstantFeedback;
+        set { Quiz.InstantFeedback = value; Save(); OnPropertyChanged(); }
+    }
+
     // --- Timing -----------------------------------------------------------
 
     public bool HasTimeLimit

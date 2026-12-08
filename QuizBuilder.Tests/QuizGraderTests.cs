@@ -583,4 +583,46 @@ public class QuizGraderTests
 
         Assert.Equal(1.25, result.ScoredPoints);
     }
+
+    // --- GradeOne (instant per-question feedback) --------------------------- //
+
+    [Fact]
+    public void GradeOneAgreesWithTheFullGradeForEachQuestion()
+    {
+        // Instant feedback must never contradict the final result, so GradeOne is
+        // checked against the per-question outcome from a full Grade on the same
+        // answers.
+        var settings = new QuizSettings();
+        var quiz = Compile(settings, SingleQuestion(), MultiQuestion(partial: false));
+
+        var right = new QuestionAnswer { ChoiceIndex = 1 };            // single: right
+        var wrongMulti = new QuestionAnswer { ChoiceIndices = { 0 } };  // multi: incomplete
+
+        var full = Grade(quiz, settings, right, wrongMulti);
+
+        var qs = quiz.Sections.SelectMany(s => s.Questions).ToList();
+        var one0 = Grader.GradeOne(qs[0], right);
+        var one1 = Grader.GradeOne(qs[1], wrongMulti);
+
+        Assert.Equal(full.Results[0].IsCorrect, one0.IsCorrect);
+        Assert.Equal(full.Results[0].Scored, one0.Scored);
+        Assert.Equal(full.Results[1].IsCorrect, one1.IsCorrect);
+        Assert.Equal(full.Results[1].Scored, one1.Scored);
+        Assert.True(one0.IsCorrect);
+        Assert.False(one1.IsCorrect);
+    }
+
+    [Fact]
+    public void GradeOneMarksAnEssayAsNeedingReviewWithNoVerdict()
+    {
+        var settings = new QuizSettings();
+        var quiz = Compile(settings, new EssayQuestion { Prompt = "Discuss", Points = 5 });
+        var q = quiz.Sections.SelectMany(s => s.Questions).Single();
+
+        var one = Grader.GradeOne(q, new QuestionAnswer { EssayAnswer = "words" });
+
+        Assert.True(one.NeedsReview);
+        Assert.Null(one.IsCorrect);     // no auto verdict
+        Assert.Equal(0, one.Scored);
+    }
 }

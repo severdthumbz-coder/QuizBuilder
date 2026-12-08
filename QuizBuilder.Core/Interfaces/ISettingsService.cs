@@ -378,6 +378,14 @@ public sealed class QuizSettings
     public bool FlashCardAutoFitText { get; set; } = true;
 
     /// <summary>
+    /// Immediate feedback (study mode): when true, each question gets a "Check"
+    /// button during the sitting that grades just that question and reveals
+    /// whether it was right, plus the explanation. Off by default (an exam is
+    /// graded only at the end). Nullable-safe default for older settings files.
+    /// </summary>
+    public bool InstantFeedback { get; set; } = false;
+
+    /// <summary>
     /// Upper bound on the auto-fit font size in DIP, so a one-word card doesn't
     /// become a billboard. The auto-fit scales UP to this and never clips.
     /// </summary>
