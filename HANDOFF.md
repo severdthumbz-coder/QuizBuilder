@@ -1,9 +1,32 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 74 (stage `quizbuilder-ci-fix`)
-**Deliverable:** `QuizBuilder v0.26.0.74.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b74 fixes the SECOND Android/iOS compile error (after b73's namespace fix got past XAML
-into C#). No feature change -- carries b70+b71+b72+b73. Build b74.**
+**Last shipped:** v0.26.0 build 75 (stage `quizbuilder-android-parity`)
+**Deliverable:** `QuizBuilder v0.26.0.75.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b75 completes Android parity: persisted identity (no re-entry on app switch) + immediate
+feedback (study mode) on the Player. b72-b74 were CI build fixes; CI is now GREEN (desktop + Android),
+confirmed by J.**
+
+**Identity persistence (J-reported bug):** identity lived only in `QuizSessionService` memory, so Android
+recycling the process dumped the taker back to the name/email screen. Now persisted in MAUI Preferences
+(`taker.firstName/lastName/email`): `QuizSessionService` loads it in the ctor (`LoadSavedIdentity`),
+`SetIdentity` saves it, `ClearIdentity` removes it, `HasIdentity` reports completeness. `IdentityPage`
+auto-skips to `library` on FIRST appearance when `HasIdentity` (one-shot `_autoSkipChecked` guard so a
+deliberate back-nav doesn't bounce forward). Relative route "library" (not //library -- it's a
+RegisterRoute, not a shell item).
+
+**Immediate feedback on Android (last parity gap from b70 desktop):** the Player take flow is already
+one-question-at-a-time (ideal), and the Player runs no timed exams, so no timed-quiz exclusion needed.
+Added to `QuestionPresenter` base: `InstantGrader` (set per-presenter), `[RelayCommand] Check` ->
+`QuizGrader.GradeOne` (same rules as final grade), `IsChecked`/`ShowVerdict`/`VerdictText`/
+`ShowExplanation`. `QuizSessionService.Grader` exposes the grader. New `PlayerPreferences.InstantFeedback`
+(per-device, default off). `TakeViewModel.Load` sets each presenter's grader when the pref is on.
+`HomeViewModel.InstantFeedback` + a Switch on HomePage. TakePage shows Check button + verdict + a
+SurfaceVariant explanation card.
+
+**All three MAUI compile-error guards held** (checks [15]-[17]); new MAUI code self-checked clean.
+validate.py: ALL 17 PASS.
+**[NOTE] Android parity now covers: analytics, practice-wrong, streaks, immediate feedback, and
+persisted identity. Still no local MAUI build -- CI is the proof.**
 
 **The error (from CI log):** `AnalyticsViewModel.cs(59): MVVMTK0015 -- [NotifyPropertyChangedFor]
 target "HasStatistics" has no (other) matches`. The Player's AnalyticsViewModel (built a prior session)

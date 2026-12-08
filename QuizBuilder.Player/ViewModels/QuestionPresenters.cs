@@ -39,6 +39,54 @@ public abstract partial class QuestionPresenter : ObservableObject
 
     public string PointsLabel => Points == 1 ? "1 point" : $"{Points:0.##} points";
 
+    // --- immediate feedback (study mode) ------------------------------------ //
+
+    /// <summary>
+    /// The grader used to check a single question, or null when immediate feedback
+    /// is off. Set per-presenter by the take VM when it builds the presenters, so
+    /// a presenter only offers "Check" when the taker has the mode enabled AND the
+    /// quiz isn't timed. Uses the same Core grader (GradeOne) as the final grade.
+    /// </summary>
+    public IQuizGrader? InstantGrader { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowExplanation))]
+    [NotifyPropertyChangedFor(nameof(ShowVerdict))]
+    [NotifyCanExecuteChangedFor(nameof(CheckCommand))]
+    private bool _isChecked;
+
+    private bool? _checkedCorrect;
+
+    /// <summary>True when instant feedback is available for this question.</summary>
+    public bool CanCheck => InstantGrader is not null;
+
+    public bool ShowVerdict => IsChecked && _checkedCorrect is not null;
+    public string VerdictText => _checkedCorrect == true ? "Correct" : "Not quite";
+    public bool VerdictIsCorrect => _checkedCorrect == true;
+
+    public string? Explanation => Compiled.Question.Explanation;
+    public bool HasExplanation => !string.IsNullOrWhiteSpace(Explanation);
+
+    /// <summary>Show the explanation once the question has been checked and one
+    /// was written (blank-aware), mirroring the desktop study mode.</summary>
+    public bool ShowExplanation => IsChecked && HasExplanation;
+
+    private bool CanCheckNow() => InstantGrader is not null && !IsChecked;
+
+    [RelayCommand(CanExecute = nameof(CanCheckNow))]
+    private void Check()
+    {
+        if (InstantGrader is null || IsChecked) return;
+
+        // Answer is kept current by the presenter's bindings, so grade as-is.
+        var result = InstantGrader.GradeOne(Compiled, Answer);
+        _checkedCorrect = result.IsCorrect;   // null for an essay (no auto verdict)
+        IsChecked = true;
+
+        OnPropertyChanged(nameof(VerdictText));
+        OnPropertyChanged(nameof(VerdictIsCorrect));
+    }
+
     /// <summary>
     /// A one-element list containing this presenter, so a BindableLayout with a
     /// template selector can host it as a single templated item. (A plain

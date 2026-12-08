@@ -245,6 +245,19 @@ public partial class HomeViewModel : ObservableObject
     [RelayCommand]
     private async Task StreaksAsync() => await Shell.Current.GoToAsync("streaks");
 
+    /// <summary>Immediate-feedback study mode (per-device preference). Read/written
+    /// straight through to PlayerPreferences so the take screen picks it up.</summary>
+    public bool InstantFeedback
+    {
+        get => PlayerPreferences.InstantFeedback;
+        set
+        {
+            if (PlayerPreferences.InstantFeedback == value) return;
+            PlayerPreferences.InstantFeedback = value;
+            OnPropertyChanged();
+        }
+    }
+
     [RelayCommand]
     private async Task ResumeAsync(PausedRow? row)
     {

@@ -24,6 +24,10 @@ public sealed class QuizSessionService
     private readonly IQuizCompiler _compiler = new QuizCompiler();
     private readonly IQuizGrader _grader = new QuizGrader();
 
+    /// <summary>The grader, exposed so the take screen can check a single question
+    /// for immediate feedback (study mode) with the same rules as the final grade.</summary>
+    public IQuizGrader Grader => _grader;
+
     // The one Core storage service the player uses. Injected (not new'd like the
     // compiler/grader) because it must be pointed at the app sandbox, which only
     // the MAUI layer knows -- see its registration in MauiProgram. A singleton,
@@ -46,7 +50,31 @@ public sealed class QuizSessionService
         _history = history;
         _paused = paused;
         _activity = activity;
+
+        // Restore a previously-entered identity so the taker isn't sent back to
+        // the name/email screen every time Android recycles the app process.
+        Identity = LoadSavedIdentity();
     }
+
+    // Identity is persisted in MAUI Preferences (not a file) -- it's three small
+    // strings and needs to survive a process restart, which is exactly what
+    // Preferences is for. Keys are namespaced so they don't collide.
+    private const string PrefFirst = "taker.firstName";
+    private const string PrefLast = "taker.lastName";
+    private const string PrefEmail = "taker.email";
+
+    private static TakerIdentity? LoadSavedIdentity()
+    {
+        var first = Preferences.Default.Get(PrefFirst, "");
+        var last = Preferences.Default.Get(PrefLast, "");
+        var email = Preferences.Default.Get(PrefEmail, "");
+        var id = new TakerIdentity { FirstName = first, LastName = last, Email = email };
+        return id.IsComplete ? id : null;
+    }
+
+    /// <summary>True when a complete identity is already known (persisted), so the
+    /// app can skip the identity screen on launch.</summary>
+    public bool HasIdentity => Identity?.IsComplete == true;
 
     // The paused-attempt id the current sitting was resumed from, if any. Set by
     // ResumeFrom; used so re-pausing updates the same entry and finishing removes
@@ -89,7 +117,24 @@ public sealed class QuizSessionService
 
     public QuizSettings Settings => _settings;
 
-    public void SetIdentity(TakerIdentity identity) => Identity = identity;
+    public void SetIdentity(TakerIdentity identity)
+    {
+        Identity = identity;
+
+        // Persist so it survives a process restart / app switch.
+        Preferences.Default.Set(PrefFirst, identity.FirstName);
+        Preferences.Default.Set(PrefLast, identity.LastName);
+        Preferences.Default.Set(PrefEmail, identity.Email);
+    }
+
+    /// <summary>Clears the saved identity (e.g. a "switch user" action).</summary>
+    public void ClearIdentity()
+    {
+        Identity = null;
+        Preferences.Default.Remove(PrefFirst);
+        Preferences.Default.Remove(PrefLast);
+        Preferences.Default.Remove(PrefEmail);
+    }
 
     /// <summary>The signed-in taker's normalized email key (or null), for scoping
     /// history and paused sittings to this person on a shared device.</summary>

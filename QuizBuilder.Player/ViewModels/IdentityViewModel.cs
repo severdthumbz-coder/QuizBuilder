@@ -29,6 +29,14 @@ public partial class IdentityViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// True when a complete identity is already known (persisted from a previous
+    /// launch), so the identity screen should auto-advance to the library instead
+    /// of making the taker re-enter their name and email. The page checks this on
+    /// appearing.
+    /// </summary>
+    public bool ShouldSkipToLibrary => _session.HasIdentity;
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ContinueCommand))]
     private string _firstName = string.Empty;

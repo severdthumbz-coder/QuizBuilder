@@ -48,12 +48,19 @@ public partial class TakeViewModel : ObservableObject
 
         QuizTitle = _session.QuizTitle;
 
+        // Immediate feedback (study mode) is a per-device preference; when on, each
+        // presenter gets the grader so its "Check" button works. The player runs no
+        // timed exams, so there's no timed-quiz case to exclude.
+        var instant = PlayerPreferences.InstantFeedback;
+
         _presenters = take.Questions
             .Select(cq =>
             {
                 var answer = take.AnswerFor(cq);
                 var bytes = _session.Package?.GetImage(cq.Question.ImageRelativePath);
-                return QuestionPresenter.Create(cq, answer, bytes);
+                var p = QuestionPresenter.Create(cq, answer, bytes);
+                if (instant) p.InstantGrader = _session.Grader;
+                return p;
             })
             .ToList();
 

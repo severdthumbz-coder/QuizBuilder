@@ -78,6 +78,14 @@
                         <Label Text="{Binding WarningText}" Style="{StaticResource Muted}" FontSize="13" />
                     </Border>
 
+                    <!-- Study mode: show right/wrong + explanation after each
+                         question during the sitting. Per-device preference. -->
+                    <HorizontalStackLayout Spacing="10" Margin="0,8,0,0">
+                        <Switch IsToggled="{Binding InstantFeedback}" VerticalOptions="Center" />
+                        <Label Text="Immediate feedback (study mode)"
+                               Style="{StaticResource Body}" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+
                     <Button
                         Text="Start quiz"
                         Style="{StaticResource PrimaryButton}"

@@ -122,6 +122,11 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 75, "2026-12-08", new[]
+        {
+            "Android: the app no longer makes you re-enter your name and email every time you switch away and back. Your details are remembered, so the app opens straight to your quiz library. (First launch still asks once.)",
+            "Android: immediate feedback (study mode) now matches the desktop. Flip the “Immediate feedback” switch on the home screen before starting, and each question gets a “Check answer” button that shows whether you got it right, plus the explanation, before you move on.",
+        }),
         new VersionEntry("0.26.0", 74, "2026-12-07", new[]
         {
             "Build fix (Android): the Android player's Analytics screen had a property-notification mistake that stopped the Android/iOS build from compiling. Fixed, so the Android build goes through. No behaviour change.",

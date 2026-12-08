@@ -309,6 +309,32 @@
                 <VerticalStackLayout
                     BindableLayout.ItemsSource="{Binding SelfList}"
                     BindableLayout.ItemTemplateSelector="{StaticResource QuestionSelector}" />
+
+                <!-- Immediate feedback (study mode): a Check button appears when
+                     the mode is on; after checking, a verdict and (if the author
+                     wrote one) the explanation are shown. -->
+                <Button Text="Check answer"
+                        Command="{Binding CheckCommand}"
+                        IsVisible="{Binding CanCheck}"
+                        Style="{StaticResource SecondaryButton}"
+                        HorizontalOptions="Start"
+                        Margin="0,4,0,0" />
+
+                <Label Text="{Binding VerdictText}"
+                       IsVisible="{Binding ShowVerdict}"
+                       FontAttributes="Bold" FontSize="16"
+                       TextColor="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}" />
+
+                <Border IsVisible="{Binding ShowExplanation}"
+                        Padding="12,10"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 10"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceVariantLight}, Dark={StaticResource SurfaceVariantDark}}">
+                    <VerticalStackLayout Spacing="3">
+                        <Label Text="Explanation" Style="{StaticResource Muted}" FontAttributes="Bold" FontSize="12" />
+                        <Label Text="{Binding Explanation}" FontSize="14" />
+                    </VerticalStackLayout>
+                </Border>
             </VerticalStackLayout>
         </ScrollView>
 
