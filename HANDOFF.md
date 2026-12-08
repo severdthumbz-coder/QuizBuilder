@@ -1,9 +1,22 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 73 (stage `quizbuilder-ci-fix`)
-**Deliverable:** `QuizBuilder v0.26.0.73.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b73 FIXES THE ANDROID/iOS CI BREAK from b71's StreaksPage (b72 had fixed desktop only).
-No feature change -- carries b70 + b71 + b72. Build b73.**
+**Last shipped:** v0.26.0 build 74 (stage `quizbuilder-ci-fix`)
+**Deliverable:** `QuizBuilder v0.26.0.74.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b74 fixes the SECOND Android/iOS compile error (after b73's namespace fix got past XAML
+into C#). No feature change -- carries b70+b71+b72+b73. Build b74.**
+
+**The error (from CI log):** `AnalyticsViewModel.cs(59): MVVMTK0015 -- [NotifyPropertyChangedFor]
+target "HasStatistics" has no (other) matches`. The Player's AnalyticsViewModel (built a prior session)
+put `[NotifyPropertyChangedFor(nameof(HasStatistics))]` on the field `_hasStatistics` -- i.e. the
+generated property notifying ITSELF, which MVVMTK0015 forbids. (`HasSections`/`HasWrong` attributes were
+fine -- those point at real computed properties.) Fix: removed the self-referential attribute. **New
+validate.py check [17]** flags a NotifyPropertyChangedFor that targets the property its own field
+generates (verified fails-on-bad / passes-on-fix). validate.py now has 17 checks.
+**[LESSON] the b73 namespace fix was necessary but not sufficient -- fixing one MAUI compile error can
+reveal the next, since the compiler stops at the first. The streak namespace bug masked this pre-existing
+MVVMTK0015 in a neighbouring file. Each CI round surfaced one more; now three MAUI-only error classes are
+encoded as checks [16] (x: namespace) and [17] (self-notify), plus [15] (static command) for desktop.**
+**[NOTE] still no local MAUI build -- b74 Player fix is by the CI error text + inspection; CI is the proof.**
 
 **The Android/iOS break:** `StreaksPage.xaml` (b71) declared the WPF `x:` namespace
 `winfx/2006/xaml` instead of MAUI's `winfx/2009/xaml`, breaking `x:DataType`/`x:String` in the MAUI

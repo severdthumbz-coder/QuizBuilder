@@ -730,6 +730,42 @@ def check_maui_xaml_namespace():
         ok("Player XAML uses the MAUI x: namespace")
 
 
+def check_self_notify():
+    """
+    [17] No self-referential [NotifyPropertyChangedFor] in Player (MVVM Toolkit).
+
+    `[NotifyPropertyChangedFor(nameof(Foo))]` on the field `_foo` (which generates
+    property `Foo`) is MVVMTK0015 -- the target must be a DIFFERENT property. The
+    generated property already raises its own notification. This is a source-
+    generator error, invisible without a MAUI build, so it only fails in CI's
+    android/ios jobs (b71's AnalyticsViewModel hit it). Flag the self-reference.
+    """
+    print("\n[17] No self-referential NotifyPropertyChangedFor (Player)")
+
+    bad = 0
+    for f in sorted(glob.glob(os.path.join(ROOT, "QuizBuilder.Player/**/*.cs"), recursive=True)):
+        rel = os.path.relpath(f, ROOT)
+        lines = open(f, encoding="utf-8").read().splitlines()
+        for i, ln in enumerate(lines):
+            m = re.search(r"NotifyPropertyChangedFor\(nameof\((\w+)\)\)", ln)
+            if not m:
+                continue
+            target = m.group(1)
+            for j in range(i + 1, min(i + 4, len(lines))):
+                fm = re.search(r"private\s+[\w<>\?\[\].,\s]+?\s+_(\w+)\s*[=;]", lines[j])
+                if fm:
+                    prop = fm.group(1)[0].upper() + fm.group(1)[1:]
+                    if prop == target:
+                        bad += 1
+                        fail(f"{rel}:{j + 1}: [NotifyPropertyChangedFor(nameof({target}))] on the "
+                             f"field that generates {target} is MVVMTK0015 (must target a DIFFERENT "
+                             f"property); remove it.")
+                    break
+
+    if bad == 0:
+        ok("no self-referential NotifyPropertyChangedFor")
+
+
 def check_static_command_refresh():
     """
     [15] RelayCommand.RaiseCanExecuteChanged is called statically, not on an
@@ -780,6 +816,7 @@ def main():
     check_editor_commit_trigger()
     check_static_command_refresh()
     check_maui_xaml_namespace()
+    check_self_notify()
 
     print("\n" + "=" * 60)
     if failures:

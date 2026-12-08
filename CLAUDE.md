@@ -19,7 +19,7 @@ number, and per-build detail. This file is the durable discipline; HANDOFF is hi
 1. Risk-bearing logic: prove it in `tools/port/<name>.py` FIRST, then translate to C#.
    Keep port and C# in step.
 2. Write/adjust xUnit tests in Core.
-3. `python3 -I tools/validate.py` — advisory, must pass all 16 checks.
+3. `python3 -I tools/validate.py` — advisory, must pass all 17 checks.
 4. Bump `build` in `version.json`; add a `VersionEntry` to `HelpViewModel.cs` (newest
    first, **real date** — check the actual date, don't guess); update `HANDOFF.md`.
 5. Package a zip ONE folder above the repo (never inside it — `*.zip` is gitignored).
@@ -75,6 +75,9 @@ can't be run here; validate.py + review + the ports are the local safety net. CI
   only has the record) and reopened attempts couldn't show them. Capturing into the record in
   `AttemptRecordBuilder` is what unlocked Player + web export. When adding author content, ask: does
   every take/review surface that reads from storage (not the live doc) get it?
+- **MVVM Toolkit `[NotifyPropertyChangedFor(nameof(X))]` must target a DIFFERENT property**, never
+  the one its own field generates (MVVMTK0015). It only fails in CI (source generator, no local MAUI
+  build). validate.py check [17] guards it.
 - **MAUI (Player) XAML must declare `xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"`**,
   not WPF's 2006 — the 2006 namespace breaks `x:DataType`/`x:String` and fails the MAUI XAML compile
   (invisible locally; only CI's android/ios jobs catch it). validate.py check [16] guards it. In MAUI

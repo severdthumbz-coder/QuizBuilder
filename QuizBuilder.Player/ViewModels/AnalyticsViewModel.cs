@@ -54,8 +54,9 @@ public partial class AnalyticsViewModel : ObservableObject
 
     [ObservableProperty] private string _quizTitle = "Quiz";
 
+    // Generated property: HasStatistics. It raises its own change notification, so
+    // it must NOT list itself in [NotifyPropertyChangedFor] (MVVMTK0015).
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasStatistics))]
     private bool _hasStatistics;
 
     [ObservableProperty] private string _attemptsText = "";

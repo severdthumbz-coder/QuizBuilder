@@ -122,6 +122,10 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 74, "2026-12-07", new[]
+        {
+            "Build fix (Android): the Android player's Analytics screen had a property-notification mistake that stopped the Android/iOS build from compiling. Fixed, so the Android build goes through. No behaviour change.",
+        }),
         new VersionEntry("0.26.0", 73, "2026-12-07", new[]
         {
             "Build fix (Android): the new Study-streak screen had an XAML namespace mistake that broke the Android and iOS builds. Corrected, and the calendar was simplified to more robust building blocks. The desktop build was already fixed in the previous build; this one gets the Android build green too.",
