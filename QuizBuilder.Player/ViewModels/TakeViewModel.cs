@@ -53,6 +53,11 @@ public partial class TakeViewModel : ObservableObject
         // timed exams, so there's no timed-quiz case to exclude.
         var instant = PlayerPreferences.InstantFeedback;
 
+        // Back-navigation is locked for the whole sitting when immediate feedback
+        // is on (a checked question can't be re-answered) or the taker turned it
+        // off. Captured once so the running sitting is stable.
+        _allowBack = PlayerPreferences.BackNavigationEnabled;
+
         _presenters = take.Questions
             .Select(cq =>
             {
@@ -64,14 +69,38 @@ public partial class TakeViewModel : ObservableObject
             })
             .ToList();
 
-        Index = 0;
-        Current = _presenters.Count > 0 ? _presenters[0] : null;
+        // Open where work resumes, not at question 1. On a fresh sitting every
+        // answer is empty so this is 0; on a resumed paper it lands on the first
+        // still-unanswered question -- the whole point of resume on a long quiz,
+        // so the taker isn't made to trudge back through answers already given.
+        // If everything is answered (paused on the last screen, ready to submit)
+        // it opens on the last question rather than snapping back to the start.
+        Index = ResumeIndex();
+        ShowCurrent();
     }
+
+    /// <summary>
+    /// First unanswered question in paper order, or the last question when all
+    /// are answered. Delegates to the shared Core helper so desktop and mobile
+    /// agree (SittingNavigation.ResumeIndex).
+    /// </summary>
+    private int ResumeIndex() =>
+        QuizBuilder.Core.Services.SittingNavigation.ResumeIndex(
+            _presenters.Select(p => !p.Answer.IsEmpty).ToList());
 
     private void ShowCurrent() =>
         Current = Index >= 0 && Index < _presenters.Count ? _presenters[Index] : null;
 
-    private bool CanGoPrevious => !IsFirst;
+    /// <summary>
+    /// Whether back-navigation is permitted for this sitting at all: the
+    /// per-device toggle, forced off while immediate feedback is on (a checked
+    /// question must not be re-answered). Snapshotted at Load so toggling the
+    /// preference mid-sitting can't change the running sitting under the taker.
+    /// </summary>
+    public bool AllowBack => _allowBack;
+    private bool _allowBack;
+
+    private bool CanGoPrevious => _allowBack && !IsFirst;
     private bool CanGoNext => !IsLast;
 
     [RelayCommand(CanExecute = nameof(CanGoPrevious))]

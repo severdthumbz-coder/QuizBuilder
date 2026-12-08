@@ -301,7 +301,7 @@
                             Margin="0,0,0,16"
                             Visibility="{Binding HasDescription, Converter={StaticResource BoolVis}}" />
 
-                <ItemsControl ItemsSource="{Binding Questions}">
+                <ItemsControl x:Name="QuestionsHost" ItemsSource="{Binding Questions}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border Background="{DynamicResource Brush.Surface}"

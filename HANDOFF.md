@@ -1,10 +1,56 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 75 (stage `quizbuilder-android-parity`)
-**Deliverable:** `QuizBuilder v0.26.0.75.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b75 completes Android parity: persisted identity (no re-entry on app switch) + immediate
-feedback (study mode) on the Player. b72-b74 were CI build fixes; CI is now GREEN (desktop + Android),
-confirmed by J.**
+**Last shipped:** v0.26.0 build 76 (stage `quizbuilder-android-parity`)
+**Deliverable:** `QuizBuilder v0.26.0.76.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b76 adds resume-at-last-answered + the "Allow going back to change earlier answers" author
+toggle, both surfaces. Built on b75's green CI; not yet CI-confirmed for b76.**
+
+---
+
+## b76 — resume position + back-navigation toggle (J request)
+
+**J's two asks:** (1) resuming a paused sitting should land on the last-answered/first-unanswered
+question, not question 1 — he built a 400+ question quiz and had to trudge through all the answered
+ones; (2) a toggle, on both apps, for whether the taker can go back to a previously answered question.
+
+**Shared logic (the anti-drift move):** `QuizBuilder.Core/Services/SittingNavigation.cs` —
+`ResumeIndex(IReadOnlyList<bool> answered)` = first `false`, else last index, else 0; and
+`BackNavigationEnabled(allowBack, instantFeedback)` = `allowBack && !instantFeedback`. Proven in
+`tools/port/resume_nav_port.py`, unit-tested in `SittingNavigationTests.cs`, and **both** take surfaces
+must call it (new validate check **[18]**). This is deliberately one definition because resume/nav is
+exactly the kind of cross-surface logic that has drifted here before.
+
+**Resume position:**
+- Player (`TakeViewModel.Load`): `Index = ResumeIndex(...)` over `!presenter.Answer.IsEmpty`, then
+  `ShowCurrent()`. Fresh sitting → all empty → 0 (unchanged behaviour). Resumed → first gap.
+- Desktop take is a single scrollable list (no pager), so "resume position" = scroll-to. `TakeQuizViewModel`
+  computes `ResumeFirstUnansweredIndex` (null on fresh / fully-answered). `TakeQuizWindow` scrolls that
+  container into view on `Loaded` via a `DispatcherPriority.Background` deferral (containers must be
+  generated first) + `BringIntoView()`. Named the ItemsControl `QuestionsHost`.
+
+**Back-navigation toggle:**
+- Author setting: `QuizSettings.AllowBackNavigation` (default **true**, nullable-safe so old files load
+  with free nav). UI in `SettingsView.xaml` under "After completion", `IsEnabled` bound to
+  `AllowBackNavigationEnabled` (= `!InstantFeedback`). Its hint spells out that desktop's all-at-once
+  page is always navigable; the toggle governs the one-at-a-time player.
+- Player per-device mirror: `PlayerPreferences.AllowBackNavigation` (default true) +
+  `BackNavigationEnabled` (routes through Core helper). `TakeViewModel` snapshots `_allowBack` at Load;
+  `CanGoPrevious = _allowBack && !IsFirst`; the Back button's `IsVisible` binds `AllowBack` so a
+  forward-only sitting simply has no Back button (not a greyed one). Home switch in `HomePage.xaml` with
+  `IsEnabled={BackNavEnabledSetting}` so it greys while immediate feedback is on.
+
+**The interaction decision (enforced, not left to the user):** immediate feedback forces back-nav OFF
+regardless of the toggle — once a question shows Correct/Not-quite, letting the taker flip it corrupts
+the score. Both surfaces enforce via the Core helper; both UIs grey the toggle while feedback is on.
+Resume position is independent of all this — resume always lands where work left off.
+
+**Not built (judged out of scope):** per-question "lock this one" control (more surface than it earns);
+desktop sequential one-at-a-time mode (desktop stays all-at-once by design).
+
+**CANNOT compile MAUI locally — CI is the proof.** Player changes (TakeViewModel, HomeViewModel,
+PlayerPreferences, TakePage/HomePage XAML) are by inspection + validate guards. validate.py: ALL 18 PASS.
+
+---
 
 **Identity persistence (J-reported bug):** identity lived only in `QuizSessionService` memory, so Android
 recycling the process dumped the taker back to the name/email screen. Now persisted in MAUI Preferences

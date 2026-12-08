@@ -32,6 +32,33 @@ public partial class TakeQuizWindow : Window
         // Not resolved from DI: a sitting is a transient thing with a compiled
         // paper baked into it, and a singleton window would hand the next
         // attempt the previous one's answers.
+
+        // On a resumed sitting, scroll the first unanswered question into view
+        // once the paper has laid out, so resuming a long quiz lands where work
+        // left off rather than at the top. No-op on a fresh sitting (index null).
+        Loaded += OnWindowLoaded;
+    }
+
+    private void OnWindowLoaded(object sender, RoutedEventArgs e)
+    {
+        Loaded -= OnWindowLoaded;
+
+        if (_viewModel.ResumeFirstUnansweredIndex is not { } index) return;
+
+        // Defer to a lower priority than Loaded so the ItemsControl has generated
+        // its containers and done an initial layout; BringIntoView before that
+        // scrolls to a zero-sized placeholder and lands in the wrong place.
+        Dispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.Background,
+            new Action(() => ScrollQuestionIntoView(index)));
+    }
+
+    private void ScrollQuestionIntoView(int index)
+    {
+        if (index < 0 || index >= QuestionsHost.Items.Count) return;
+
+        if (QuestionsHost.ItemContainerGenerator.ContainerFromIndex(index) is FrameworkElement container)
+            container.BringIntoView();
     }
 
     /// <summary>

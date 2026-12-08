@@ -276,6 +276,15 @@
                                Style="{StaticResource Hint}"
                                TextWrapping="Wrap"
                                Margin="0,6,0,0" />
+
+                    <CheckBox Content="Allow going back to change earlier answers"
+                              Margin="0,14,0,0"
+                              IsChecked="{Binding AllowBackNavigation}"
+                              IsEnabled="{Binding AllowBackNavigationEnabled}" />
+                    <TextBlock Text="On a one-question-at-a-time sitting (the mobile player), lets the taker step back to an earlier question and change it before submitting. Turn it off for first-instinct / exam conditions, where moving on commits the answer. It is forced off while immediate feedback is on — a question you've already checked can't be re-answered. On this desktop app the whole paper is shown on one scrollable page, so you can always move between questions here regardless."
+                               Style="{StaticResource Hint}"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,0" />
                 </StackPanel>
             </Border>
 

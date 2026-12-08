@@ -495,8 +495,34 @@ public sealed class SettingsViewModel : ViewModelBase
     public bool InstantFeedback
     {
         get => Quiz.InstantFeedback;
-        set { Quiz.InstantFeedback = value; Save(); OnPropertyChanged(); }
+        set
+        {
+            Quiz.InstantFeedback = value;
+            Save();
+            OnPropertyChanged();
+            // Immediate feedback locks back-navigation; reflect that so the
+            // back-nav toggle greys out and reads as inoperative.
+            OnPropertyChanged(nameof(AllowBackNavigationEnabled));
+        }
     }
+
+    /// <summary>
+    /// Author toggle: may the taker return to an earlier question and change its
+    /// answer before submitting? On by default. Forced off in effect while
+    /// immediate feedback is on. On the desktop's all-at-once take the whole
+    /// paper is already on one scrollable page, so this governs the one-question
+    /// -at-a-time surfaces (the mobile player); it travels as a quiz setting so
+    /// author intent is explicit.
+    /// </summary>
+    public bool AllowBackNavigation
+    {
+        get => Quiz.AllowBackNavigation;
+        set { Quiz.AllowBackNavigation = value; Save(); OnPropertyChanged(); }
+    }
+
+    /// <summary>Whether the back-navigation toggle is live (only when immediate
+    /// feedback is off, which otherwise locks navigation).</summary>
+    public bool AllowBackNavigationEnabled => !Quiz.InstantFeedback;
 
     // --- Timing -----------------------------------------------------------
 

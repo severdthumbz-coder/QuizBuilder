@@ -122,6 +122,12 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 76, "2026-12-08", new[]
+        {
+            "Resume now drops you at the first unanswered question instead of back at question 1 — so pausing and resuming a long quiz no longer means scrolling (or tapping Next) past everything you've already answered. On the mobile player it opens on that question; on the desktop it scrolls there automatically.",
+            "New setting: “Allow going back to change earlier answers” (Settings → After completion, on by default). Turn it off for first-instinct / exam-style sittings, where moving on commits your answer. On the mobile player there's a matching switch on the home screen.",
+            "Going back is locked automatically while immediate feedback (study mode) is on — once you've checked a question, you can't go back and change it, so the score stays honest. The back-navigation toggle greys out while feedback is on.",
+        }),
         new VersionEntry("0.26.0", 75, "2026-12-08", new[]
         {
             "Android: the app no longer makes you re-enter your name and email every time you switch away and back. Your details are remembered, so the app opens straight to your quiz library. (First launch still asks once.)",

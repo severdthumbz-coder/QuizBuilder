@@ -386,6 +386,22 @@ public sealed class QuizSettings
     public bool InstantFeedback { get; set; } = false;
 
     /// <summary>
+    /// When true (default), the taker can move back to an earlier question and
+    /// change its answer before submitting. When false, the sitting is
+    /// forward-only: once you leave a question you cannot return to it -- exam /
+    /// first-instinct conditions.
+    ///
+    /// Immediate feedback overrides this to locked regardless of the value:
+    /// having seen "Correct / Not quite" on a question, returning to flip the
+    /// answer would make the score meaningless, so back-nav is forced off while
+    /// <see cref="InstantFeedback"/> is on. Resuming a paused sitting is
+    /// unaffected either way -- resume always reopens where work left off; this
+    /// governs only in-sitting navigation. Nullable-safe default so older
+    /// settings files load with free navigation, the prior behaviour.
+    /// </summary>
+    public bool AllowBackNavigation { get; set; } = true;
+
+    /// <summary>
     /// Upper bound on the auto-fit font size in DIP, so a one-word card doesn't
     /// become a billboard. The auto-fit scales UP to this and never clips.
     /// </summary>

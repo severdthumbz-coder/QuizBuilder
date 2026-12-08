@@ -577,6 +577,26 @@ public sealed class TakeQuizViewModel : ViewModelBase
         foreach (var question in Questions)
             question.AnswerChanged += (_, _) => OnPropertyChanged(nameof(ProgressLabel));
 
+        // On a resumed sitting, remember where work left off so the window can
+        // scroll straight to the first unanswered question instead of dumping
+        // the taker at the top of a long paper to scroll past everything they
+        // already answered. Null on a fresh sitting (nothing to scroll to) and
+        // when the resume was already complete (every question answered).
+        if (restoreAnswers is not null && Questions.Any(q => q.IsAnswered))
+        {
+            // The whole paper is on one scrollable page here, so this only
+            // chooses where to scroll -- not a hard navigation gate. Reuse the
+            // shared Core helper so the target matches the mobile pager's.
+            var answered = Questions.Select(q => q.IsAnswered).ToList();
+            var index = QuizBuilder.Core.Services.SittingNavigation.ResumeIndex(answered);
+
+            // ResumeIndex lands on the last question when everything is answered;
+            // on this all-at-once page there's nothing to scroll to in that case,
+            // so only set a target when there is a genuine unanswered question.
+            if (index < Questions.Count && !Questions[index].IsAnswered)
+                ResumeFirstUnansweredIndex = index;
+        }
+
         SubmitCommand = new RelayCommand(() => Submit(timedOut: false), () => !_isSubmitted);
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -646,6 +666,14 @@ public sealed class TakeQuizViewModel : ViewModelBase
 
     public CompiledQuiz Quiz { get; }
     public ObservableCollection<TakeQuestionViewModel> Questions { get; }
+
+    /// <summary>
+    /// Index into <see cref="Questions"/> of the first unanswered question on a
+    /// resumed sitting, or null (fresh sitting, or a resume that was already
+    /// complete). The window scrolls this question into view on load so resuming
+    /// a long paper lands where work left off rather than at the top.
+    /// </summary>
+    public int? ResumeFirstUnansweredIndex { get; }
     public RelayCommand SubmitCommand { get; }
 
     public string Title => Quiz.Title;

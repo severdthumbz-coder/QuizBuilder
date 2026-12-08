@@ -255,8 +255,33 @@ public partial class HomeViewModel : ObservableObject
             if (PlayerPreferences.InstantFeedback == value) return;
             PlayerPreferences.InstantFeedback = value;
             OnPropertyChanged();
+            // Immediate feedback forces back-navigation off; surface that in the
+            // UI so the back-nav switch greys out (and reads as off in effect).
+            OnPropertyChanged(nameof(BackNavEnabledSetting));
         }
     }
+
+    /// <summary>
+    /// Author/device toggle: may the taker go back to change earlier answers?
+    /// On by default. Forced off in effect whenever immediate feedback is on
+    /// (see <see cref="BackNavEnabledSetting"/>); the stored choice is still
+    /// kept so turning feedback back off restores it.
+    /// </summary>
+    public bool AllowBackNavigation
+    {
+        get => PlayerPreferences.AllowBackNavigation;
+        set
+        {
+            if (PlayerPreferences.AllowBackNavigation == value) return;
+            PlayerPreferences.AllowBackNavigation = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Whether the back-navigation toggle is live: only when immediate
+    /// feedback is off. The switch binds IsEnabled to this so it greys out and
+    /// reads as inoperative while feedback locks navigation.</summary>
+    public bool BackNavEnabledSetting => !PlayerPreferences.InstantFeedback;
 
     [RelayCommand]
     private async Task ResumeAsync(PausedRow? row)

@@ -795,6 +795,52 @@ def check_static_command_refresh():
         ok("no instance-style RaiseCanExecuteChanged calls")
 
 
+def check_shared_sitting_navigation():
+    """
+    [18] Resume index and back-nav gate go through Core's SittingNavigation.
+
+    The resume-start-index and back-navigation rules are shared by the desktop
+    all-at-once take and the mobile pager. They live once in
+    QuizBuilder.Core/Services/SittingNavigation.cs and are proven in
+    tools/port/resume_nav_port.py + SittingNavigationTests. If a take surface
+    re-rolls the "first unanswered" loop locally instead of calling the helper,
+    the two can silently drift (the exact class of bug this project keeps
+    hitting on cross-surface features). Require both VMs that resume a sitting
+    to reference SittingNavigation, and require the helper + its test to exist.
+    """
+    print("\n[18] Shared SittingNavigation on both take surfaces")
+
+    helper = os.path.join(ROOT, "QuizBuilder.Core/Services/SittingNavigation.cs")
+    test = os.path.join(ROOT, "QuizBuilder.Tests/SittingNavigationTests.cs")
+
+    if not os.path.exists(helper):
+        fail("QuizBuilder.Core/Services/SittingNavigation.cs is missing")
+        return
+    if not os.path.exists(test):
+        fail("QuizBuilder.Tests/SittingNavigationTests.cs is missing")
+
+    helper_src = open(helper, encoding="utf-8").read()
+    for name in ("ResumeIndex", "BackNavigationEnabled"):
+        if name not in helper_src:
+            fail(f"SittingNavigation.cs is missing {name}")
+
+    surfaces = {
+        "QuizBuilder.App/ViewModels/TakeQuizViewModel.cs": "SittingNavigation",
+        "QuizBuilder.Player/ViewModels/TakeViewModel.cs": "SittingNavigation",
+    }
+    for rel, needle in surfaces.items():
+        path = os.path.join(ROOT, rel)
+        if not os.path.exists(path):
+            fail(f"{rel} is missing")
+            continue
+        if needle not in open(path, encoding="utf-8").read():
+            fail(f"{rel} resumes a sitting without calling Core {needle} "
+                 f"(resume-index logic must not be re-rolled per surface)")
+
+    if not failures:
+        ok("both take surfaces route resume/nav through SittingNavigation")
+
+
 def main():
     print("=" * 60)
     print("  Quiz Builder pre-build validation")
@@ -817,6 +863,7 @@ def main():
     check_static_command_refresh()
     check_maui_xaml_namespace()
     check_self_notify()
+    check_shared_sitting_navigation()
 
     print("\n" + "=" * 60)
     if failures:

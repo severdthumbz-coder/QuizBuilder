@@ -86,6 +86,16 @@
                                Style="{StaticResource Body}" VerticalOptions="Center" />
                     </HorizontalStackLayout>
 
+                    <!-- Allow going back to change earlier answers. Greyed out
+                         while immediate feedback is on, which locks navigation. -->
+                    <HorizontalStackLayout Spacing="10" Margin="0,2,0,0">
+                        <Switch IsToggled="{Binding AllowBackNavigation}"
+                                IsEnabled="{Binding BackNavEnabledSetting}"
+                                VerticalOptions="Center" />
+                        <Label Text="Allow going back to earlier questions"
+                               Style="{StaticResource Body}" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+
                     <Button
                         Text="Start quiz"
                         Style="{StaticResource PrimaryButton}"
