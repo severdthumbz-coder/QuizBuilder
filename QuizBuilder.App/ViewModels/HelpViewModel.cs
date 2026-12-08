@@ -122,6 +122,10 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 73, "2026-12-07", new[]
+        {
+            "Build fix (Android): the new Study-streak screen had an XAML namespace mistake that broke the Android and iOS builds. Corrected, and the calendar was simplified to more robust building blocks. The desktop build was already fixed in the previous build; this one gets the Android build green too.",
+        }),
         new VersionEntry("0.26.0", 72, "2026-12-07", new[]
         {
             "Build fix: the immediate-feedback “Check answer” code from b70 didn't compile in CI (a static method was called the wrong way), so b70 and b71 never produced a desktop build. This build fixes that — it carries everything from b70 and b71 (immediate feedback, Android analytics, study streaks, the Study-cards button fix) and actually builds.",

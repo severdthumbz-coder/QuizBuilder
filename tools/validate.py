@@ -705,6 +705,31 @@ def check_editor_commit_trigger():
         ok(f"{checked} common editor field(s) commit on PropertyChanged")
 
 
+def check_maui_xaml_namespace():
+    """
+    [16] Player (MAUI) XAML uses the 2009 x: namespace, not WPF's 2006.
+
+    MAUI XAML must declare xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml".
+    A file that declares the WPF 2006 namespace instead breaks x:DataType / x:String
+    resolution and fails the MAUI XAML compile -- invisible here (no MAUI build), so
+    it only shows up in CI's android/ios jobs. b71's StreaksPage shipped with 2006
+    and broke both. Flag any Player .xaml that declares winfx/2006/xaml.
+    """
+    print("\n[16] MAUI XAML x: namespace (2009, not WPF 2006)")
+
+    bad = 0
+    for f in sorted(glob.glob(os.path.join(ROOT, "QuizBuilder.Player/**/*.xaml"), recursive=True)):
+        rel = os.path.relpath(f, ROOT)
+        code = open(f, encoding="utf-8").read()
+        if "winfx/2006/xaml" in code:
+            bad += 1
+            fail(f"{rel}: declares the WPF x: namespace (winfx/2006/xaml); MAUI needs "
+                 f"winfx/2009/xaml or x:DataType/x:String won't compile in CI")
+
+    if bad == 0:
+        ok("Player XAML uses the MAUI x: namespace")
+
+
 def check_static_command_refresh():
     """
     [15] RelayCommand.RaiseCanExecuteChanged is called statically, not on an
@@ -754,6 +779,7 @@ def main():
     check_deterministic_newlines()
     check_editor_commit_trigger()
     check_static_command_refresh()
+    check_maui_xaml_namespace()
 
     print("\n" + "=" * 60)
     if failures:

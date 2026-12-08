@@ -2,7 +2,7 @@
 <ContentPage
     x:Class="QuizBuilder.Player.Views.StreaksPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:QuizBuilder.Player.ViewModels"
     x:DataType="vm:StreaksViewModel"
     Title="Study streak">
@@ -42,15 +42,18 @@
                 <VerticalStackLayout Spacing="10">
                     <Label Text="{Binding MonthLabel}" Style="{StaticResource FieldLabel}" />
 
-                    <!-- Weekday headings -->
-                    <HorizontalStackLayout BindableLayout.ItemsSource="{Binding WeekdayHeadings}" Spacing="0" HorizontalOptions="Fill">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="x:String">
-                                <Label Text="{Binding .}" Style="{StaticResource Muted}" FontSize="12"
-                                       WidthRequest="40" HorizontalTextAlignment="Center" />
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </HorizontalStackLayout>
+                    <!-- Weekday headings: a fixed 7-column row of plain labels.
+                         (Avoids a string-typed BindableLayout, which doesn't play
+                         well with MAUI compiled bindings.) -->
+                    <Grid ColumnDefinitions="*,*,*,*,*,*,*">
+                        <Label Grid.Column="0" Text="S" Style="{StaticResource Muted}" FontSize="12" HorizontalTextAlignment="Center" />
+                        <Label Grid.Column="1" Text="M" Style="{StaticResource Muted}" FontSize="12" HorizontalTextAlignment="Center" />
+                        <Label Grid.Column="2" Text="T" Style="{StaticResource Muted}" FontSize="12" HorizontalTextAlignment="Center" />
+                        <Label Grid.Column="3" Text="W" Style="{StaticResource Muted}" FontSize="12" HorizontalTextAlignment="Center" />
+                        <Label Grid.Column="4" Text="T" Style="{StaticResource Muted}" FontSize="12" HorizontalTextAlignment="Center" />
+                        <Label Grid.Column="5" Text="F" Style="{StaticResource Muted}" FontSize="12" HorizontalTextAlignment="Center" />
+                        <Label Grid.Column="6" Text="S" Style="{StaticResource Muted}" FontSize="12" HorizontalTextAlignment="Center" />
+                    </Grid>
 
                     <!-- Day grid: wraps every 7 cells. -->
                     <FlexLayout BindableLayout.ItemsSource="{Binding Days}"
@@ -59,17 +62,10 @@
                             <DataTemplate x:DataType="vm:StreakDay">
                                 <Border WidthRequest="40" HeightRequest="40" Margin="0"
                                         StrokeThickness="0"
-                                        BackgroundColor="{AppThemeBinding Light=Transparent, Dark=Transparent}">
-                                    <Border.Triggers>
-                                        <DataTrigger TargetType="Border" Binding="{Binding HasActivity}" Value="True">
-                                            <Setter Property="BackgroundColor"
-                                                    Value="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource PrimaryDark}}" />
-                                        </DataTrigger>
-                                    </Border.Triggers>
-                                    <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="8" />
-                                    </Border.StrokeShape>
+                                        StrokeShape="RoundRectangle 8"
+                                        BackgroundColor="{Binding CellColor}">
                                     <Label Text="{Binding DayNumber}"
+                                           TextColor="{Binding TextColor}"
                                            HorizontalOptions="Center" VerticalOptions="Center"
                                            FontSize="13" />
                                 </Border>

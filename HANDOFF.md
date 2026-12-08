@@ -1,10 +1,23 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 72 (stage `quizbuilder-ci-fix`)
-**Deliverable:** `QuizBuilder v0.26.0.72.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b72 FIXES THE CI COMPILE BREAK from b70 (which b71 also carried), so the desktop/iOS
-builds actually compile. No feature change -- it carries b70 (immediate feedback) + b71 (Android
-analytics, streaks, Study-cards clip fix). Build b72; skip the broken b70/b71.**
+**Last shipped:** v0.26.0 build 73 (stage `quizbuilder-ci-fix`)
+**Deliverable:** `QuizBuilder v0.26.0.73.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b73 FIXES THE ANDROID/iOS CI BREAK from b71's StreaksPage (b72 had fixed desktop only).
+No feature change -- carries b70 + b71 + b72. Build b73.**
+
+**The Android/iOS break:** `StreaksPage.xaml` (b71) declared the WPF `x:` namespace
+`winfx/2006/xaml` instead of MAUI's `winfx/2009/xaml`, breaking `x:DataType`/`x:String` in the MAUI
+XAML compile -- app-build (desktop) passed in b72 but android-build + ios-build failed. Fixes:
+(1) 2009 namespace; (2) removed the `x:String`-typed weekday BindableLayout -> a fixed 7-col Grid of
+plain labels; (3) removed the day-cell DataTrigger + in-template AppThemeBinding -> `StreakDay` now
+carries `CellColor`/`TextColor` (MAUI `Color`) computed in the VM from `Application.Current.RequestedTheme`,
+bound directly; StrokeShape shorthand. **New validate.py check [16]** flags any Player .xaml declaring
+winfx/2006/xaml (verified fails-on-bad / passes-on-fix). validate.py now has 16 checks.
+**[LESSON] MAUI XAML needs the 2009 x: namespace; the WPF 2006 one compiles nothing. And keep template
+visuals trigger/AppThemeBinding-free when the VM can supply a bound Color -- fewer MAUI-compiler
+gotchas. Both are now encoded (check [16]) or avoided.**
+**[NOTE] still can't compile MAUI locally -- b73's Player fixes are by inspection against working pages;
+CI is the proof. If android-build still fails, the error text pinpoints it.**
 
 **The break:** `TakeQuizViewModel.CheckThisAnswer` called `CheckCommand.RaiseCanExecuteChanged()` --
 but `RelayCommand.RaiseCanExecuteChanged()` is STATIC (CS0176). Only `app-build`/`ios-build` caught it

@@ -1,19 +1,28 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.Maui.Graphics;
 using QuizBuilder.Core.Interfaces;
 using QuizBuilder.Core.Services;
 
 namespace QuizBuilder.Player.ViewModels;
 
-/// <summary>One day cell in the streak calendar (or a blank spacer).</summary>
+/// <summary>
+/// One day cell in the streak calendar (or a blank spacer). The cell colours are
+/// computed here (not via XAML triggers/AppThemeBinding in a template, which the
+/// MAUI compiler is fussy about) so the view can bind them directly.
+/// </summary>
 public sealed class StreakDay
 {
     public string DayNumber { get; init; } = string.Empty;
     public bool HasActivity { get; init; }
-    public bool InStreak { get; init; }
-    public bool IsToday { get; init; }
     public bool IsBlank { get; init; }
+
+    /// <summary>Fill colour: accent for a study day, transparent otherwise.</summary>
+    public Color CellColor { get; init; } = Colors.Transparent;
+
+    /// <summary>Text colour: readable on whatever the fill is.</summary>
+    public Color TextColor { get; init; } = Colors.Gray;
 
     public static StreakDay Blank() => new() { IsBlank = true };
 }
@@ -35,7 +44,6 @@ public partial class StreaksViewModel : ObservableObject
     [ObservableProperty] private bool _hasActivity;
 
     public ObservableCollection<StreakDay> Days { get; } = new();
-    public string[] WeekdayHeadings { get; } = { "S", "M", "T", "W", "T", "F", "S" };
 
     public StreaksViewModel(IStudyActivityStore activity)
     {
@@ -59,6 +67,12 @@ public partial class StreaksViewModel : ObservableObject
 
         Days.Clear();
 
+        // Pick colours for the current theme (computed here, not in XAML).
+        var dark = Application.Current?.RequestedTheme == AppTheme.Dark;
+        var fill = dark ? Color.FromArgb("#7FB0D9") : Color.FromArgb("#1B3A5B");   // PrimaryDark/Light
+        var onFill = dark ? Color.FromArgb("#0A1622") : Colors.White;
+        var plain = dark ? Color.FromArgb("#C7D2DD") : Color.FromArgb("#415261");  // muted text
+
         // Pad so day 1 lands under its weekday column (Sunday-first grid).
         var first = new DateOnly(today.Year, today.Month, 1);
         var lead = (int)first.DayOfWeek;   // Sunday = 0
@@ -70,8 +84,8 @@ public partial class StreaksViewModel : ObservableObject
             {
                 DayNumber = cell.Day.Day.ToString(CultureInfo.CurrentCulture),
                 HasActivity = cell.HasActivity,
-                InStreak = cell.InCurrentStreak,
-                IsToday = cell.Day == today,
+                CellColor = cell.HasActivity ? fill : Colors.Transparent,
+                TextColor = cell.HasActivity ? onFill : plain,
             });
         }
     }
