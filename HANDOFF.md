@@ -1,10 +1,43 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 78 (stage `quizbuilder-android-parity`)
-**Deliverable:** `QuizBuilder v0.26.0.78.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b78 replaces the bank's single Category with multiple tags + a difficulty, migrating old
-files. First of a 3-build run J requested (b78 tags/difficulty → b79 bank images → b80 answer-key
-export; audio/video deferred). b77 is CI-GREEN, confirmed by J.**
+**Last shipped:** v0.26.0 build 79 (stage `quizbuilder-android-parity`)
+**Deliverable:** `QuizBuilder v0.26.0.79.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b79 adds images to question-bank entries (sidecar store + GC, copied into the .qbx on pull).
+Build 2 of 3 in J's batch (b78 tags/difficulty ✓ CI-GREEN → b79 bank images → b80 answer-key export;
+audio/video deferred). b78 is CI-GREEN, confirmed by J (after a one-caller fix).**
+
+---
+
+## b79 — question-bank entry images (J request 1 of the 4-item batch)
+
+**Store (J chose sidecar over base64):** a `question-bank-images/` folder beside `question-bank.json`,
+content-addressed by SHA-256 → first 32 hex chars + extension, under the prefix — EXACTLY the quiz
+package's `images/` scheme, so the two are visibly parallel. `BankEntry.ImageRelativePath` (new nullable
+field, null default so old files load) points into it.
+
+**Service (`IQuestionBankService`):** `SetImage(id, bytes, originalFileName)` (writes sidecar, repoints
+entry, GC's the old file if now unreferenced), `ClearImage(id)`, `GetImage(relativePath)`. `Remove` and
+replace/clear all call `CollectOrphanImages()`, which deletes sidecar files no entry references, using
+pure `BankImageGc.Orphans` (proven in `tools/port/bank_image_gc_port.py`, tested). `FullImagePath`
+strips directory parts (path-traversal guard); `SafeExtension` mirrors the package's.
+
+**The bridge (the important bit):** a bank entry has no package, so on pull `QuestionBankViewModel.
+AddEntryToQuiz` reads the sidecar bytes and calls `IQuizPackageService.AddImage(bytes, path)`, repointing
+the cloned question's `ImageRelativePath` at the PACKAGE path. Injected `IQuizPackageService` (singleton,
+same instance the editor uses). If the sidecar bytes are gone, the question arrives image-free rather
+than failing the pull.
+
+**UI:** each bank row gained an image strip under it — thumbnail (via existing `BytesToImageConverter`),
+`Add image`/`Replace image` (opens OpenFileDialog in `QuestionBankView.xaml.cs` via the VM's
+`ImageAttachRequested` event, mirroring the editor's attach), and `Remove image`. `ImageBytes` loads
+lazily per row so a long bank doesn't read every file up front.
+
+**Interface changed again** — swept all 3 projects for implementors (only `QuestionBankService`) and row
+constructions (only the one in the VM). No mocks. validate.py: ALL 20 PASS (new check **[20]**).
+
+WPF-only (desktop) — ordinary risk, CI is the proof.
+
+---
 
 ---
 

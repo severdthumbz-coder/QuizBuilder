@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using QuizBuilder.Core.Interfaces;
 using QuizBuilder.Core.Models;
@@ -14,12 +15,22 @@ public sealed class QuestionBankService : IQuestionBankService
 {
     private const string FileName = "question-bank.json";
 
+    /// <summary>
+    /// Sidecar image folder beside question-bank.json. Prefix is stored in each
+    /// entry's ImageRelativePath, mirroring the quiz package's "images/" scheme
+    /// so the two are visibly parallel.
+    /// </summary>
+    private const string ImageDirectoryName = "question-bank-images";
+
     private readonly string _path;
+    private readonly string _imageDir;
     private List<BankEntry> _entries = new();
 
     public QuestionBankService(string? overrideDirectory = null)
     {
-        _path = Path.Combine(overrideDirectory ?? AppContext.BaseDirectory, FileName);
+        var dir = overrideDirectory ?? AppContext.BaseDirectory;
+        _path = Path.Combine(dir, FileName);
+        _imageDir = Path.Combine(dir, ImageDirectoryName);
     }
 
     public event EventHandler? BankChanged;
@@ -79,13 +90,130 @@ public sealed class QuestionBankService : IQuestionBankService
         BankChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    public string SetImage(Guid entryId, byte[] imageBytes, string originalFileName)
+    {
+        ArgumentNullException.ThrowIfNull(imageBytes);
+        if (imageBytes.Length == 0)
+            throw new ArgumentException("Image is empty.", nameof(imageBytes));
+
+        var entry = _entries.FirstOrDefault(e => e.Id == entryId)
+            ?? throw new InvalidOperationException($"No bank entry with id {entryId}.");
+
+        // Content-addressed exactly like the quiz package: SHA-256, first 32 hex
+        // chars + original extension, under the sidecar prefix. Identical bytes
+        // reuse the same file, so the same picture on many entries is stored once.
+        var hash = Convert.ToHexString(SHA256.HashData(imageBytes)).ToLowerInvariant();
+        var extension = SafeExtension(originalFileName);
+        var relativePath = $"{ImageDirectoryName}/{hash[..32]}{extension}";
+
+        try
+        {
+            Directory.CreateDirectory(_imageDir);
+            var full = FullImagePath(relativePath);
+            // Write only if absent — content-addressed, so same path == same bytes.
+            if (!File.Exists(full))
+                File.WriteAllBytes(full, imageBytes);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Couldn't store the image; leave the entry's image unchanged.
+            throw new InvalidOperationException("Could not write the bank image.", ex);
+        }
+
+        var previous = entry.ImageRelativePath;
+        entry.ImageRelativePath = relativePath;
+
+        // The old file may now be unreferenced (unless another entry shares it).
+        if (!string.IsNullOrEmpty(previous) && previous != relativePath)
+            CollectOrphanImages();
+
+        Persist();
+        BankChanged?.Invoke(this, EventArgs.Empty);
+        return relativePath;
+    }
+
+    public void ClearImage(Guid entryId)
+    {
+        var entry = _entries.FirstOrDefault(e => e.Id == entryId);
+        if (entry is null || string.IsNullOrEmpty(entry.ImageRelativePath)) return;
+
+        entry.ImageRelativePath = null;
+        CollectOrphanImages();
+
+        Persist();
+        BankChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public byte[]? GetImage(string? relativePath)
+    {
+        if (string.IsNullOrEmpty(relativePath)) return null;
+
+        try
+        {
+            var full = FullImagePath(relativePath);
+            return File.Exists(full) ? File.ReadAllBytes(full) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     public void Remove(Guid entryId)
     {
         if (_entries.RemoveAll(e => e.Id == entryId) > 0)
         {
+            CollectOrphanImages();
             Persist();
             BankChanged?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    /// <summary>
+    /// Deletes sidecar image files no entry references any more. Best-effort:
+    /// a file that won't delete is left in place rather than failing the edit.
+    /// Uses the pure <see cref="BankImageGc"/> rules.
+    /// </summary>
+    private void CollectOrphanImages()
+    {
+        if (!Directory.Exists(_imageDir)) return;
+
+        List<string> onDisk;
+        try
+        {
+            onDisk = Directory.EnumerateFiles(_imageDir)
+                .Select(f => $"{ImageDirectoryName}/{Path.GetFileName(f)}")
+                .ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
+
+        var orphans = BankImageGc.Orphans(onDisk, _entries.Select(e => e.ImageRelativePath));
+        foreach (var rel in orphans)
+        {
+            try { File.Delete(FullImagePath(rel)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* leave it */ }
+        }
+    }
+
+    /// <summary>Maps a sidecar-relative path to an absolute path, guarding against
+    /// path traversal: only the bare file name under the image dir is honoured.</summary>
+    private string FullImagePath(string relativePath)
+    {
+        var name = Path.GetFileName(relativePath); // strips any directory parts
+        return Path.Combine(_imageDir, name);
+    }
+
+    private static string SafeExtension(string originalFileName)
+    {
+        var ext = Path.GetExtension(originalFileName);
+        if (string.IsNullOrEmpty(ext)) return ".png";
+
+        // Only letters/digits after the dot, lower-cased, capped — never a path.
+        var cleaned = new string(ext.Skip(1).Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+        return cleaned.Length is > 0 and <= 5 ? "." + cleaned : ".png";
     }
 
     public void Load()

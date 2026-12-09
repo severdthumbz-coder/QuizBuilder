@@ -883,6 +883,52 @@ def check_bank_tagging():
         ok("bank tags/difficulty routed through BankTagging; Category migrated")
 
 
+def check_bank_images():
+    """
+    [20] Question-bank images use the sidecar + GC helper, and pulling an entry
+    into a quiz bridges the bank sidecar to the .qbx package.
+
+    b79 gives bank entries images stored in a sidecar folder
+    (question-bank-images/), content-addressed like the package, with orphan GC
+    via Core BankImageGc (proven in bank_image_gc_port.py). A bank entry has no
+    package, so on pull the bytes must be copied into the quiz package via
+    AddImage and the question repointed. Guard the helper, the service wiring,
+    and the pull bridge so a refactor can't quietly sever them.
+    """
+    print("\n[20] Question-bank images: sidecar + GC + package bridge")
+
+    helper = os.path.join(ROOT, "QuizBuilder.Core/Services/BankImageGc.cs")
+    if not os.path.exists(helper):
+        fail("QuizBuilder.Core/Services/BankImageGc.cs is missing")
+        return
+    helper_src = open(helper, encoding="utf-8").read()
+    for name in ("ReferencedFiles", "Orphans"):
+        if name not in helper_src:
+            fail(f"BankImageGc.cs is missing {name}")
+
+    svc = os.path.join(ROOT, "QuizBuilder.Core/Services/QuestionBankService.cs")
+    if os.path.exists(svc):
+        s = open(svc, encoding="utf-8").read()
+        if "BankImageGc" not in s:
+            fail("QuestionBankService does not use BankImageGc for orphan cleanup")
+        if "question-bank-images" not in s:
+            fail("QuestionBankService is missing the sidecar image directory name")
+        for m in ("SetImage", "ClearImage", "GetImage"):
+            if m not in s:
+                fail(f"QuestionBankService is missing {m}")
+
+    vm = os.path.join(ROOT, "QuizBuilder.App/ViewModels/QuestionBankViewModel.cs")
+    if os.path.exists(vm):
+        v = open(vm, encoding="utf-8").read()
+        # The pull must copy bank image bytes into the quiz package.
+        if "_package.AddImage" not in v:
+            fail("QuestionBankViewModel does not copy a pulled entry's image into "
+                 "the quiz package (_package.AddImage missing)")
+
+    if not failures:
+        ok("bank images sidecar + GC wired; pull bridges to the package")
+
+
 def main():
     print("=" * 60)
     print("  Quiz Builder pre-build validation")
@@ -907,6 +953,7 @@ def main():
     check_self_notify()
     check_shared_sitting_navigation()
     check_bank_tagging()
+    check_bank_images()
 
     print("\n" + "=" * 60)
     if failures:

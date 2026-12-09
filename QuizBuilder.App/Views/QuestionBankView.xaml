@@ -7,6 +7,7 @@
         <conv:BoolToVisibilityConverter x:Key="BoolVis" />
         <conv:BoolToVisibilityConverter x:Key="BoolVisInv" Invert="True" />
         <conv:BankDifficultyLabelConverter x:Key="BankDifficultyLabel" />
+        <conv:BytesToImageConverter x:Key="BytesToImage" />
     </UserControl.Resources>
 
     <Grid Margin="24">
@@ -113,6 +114,7 @@
                                 CornerRadius="{DynamicResource Radius.Sm}"
                                 Padding="14,10"
                                 Margin="0,0,0,8">
+                          <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -188,6 +190,43 @@
                                         BorderBrush="{DynamicResource Brush.Border}"
                                         BorderThickness="1" />
                             </Grid>
+
+                            <!-- Image strip: thumbnail (when present) + add/replace + clear -->
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0" VerticalAlignment="Center">
+                                <Border Width="56" Height="42"
+                                        Background="{DynamicResource Brush.SurfaceSunken}"
+                                        CornerRadius="{DynamicResource Radius.Sm}"
+                                        Margin="0,0,10,0"
+                                        Visibility="{Binding HasImage, Converter={StaticResource BoolVis}}">
+                                    <Image Source="{Binding ImageBytes, Converter={StaticResource BytesToImage}}"
+                                           Stretch="Uniform" Margin="2" />
+                                </Border>
+
+                                <Button Content="{Binding AttachImageLabel}"
+                                        Command="{Binding AttachImageCommand}"
+                                        Padding="12,5"
+                                        Margin="0,0,8,0"
+                                        Cursor="Hand"
+                                        FontFamily="{DynamicResource Font.Family}"
+                                        FontSize="{DynamicResource Font.Size.Caption}"
+                                        Background="Transparent"
+                                        Foreground="{DynamicResource Brush.TextPrimary}"
+                                        BorderBrush="{DynamicResource Brush.Border}"
+                                        BorderThickness="1" />
+
+                                <Button Content="Remove image"
+                                        Command="{Binding ClearImageCommand}"
+                                        Padding="12,5"
+                                        Cursor="Hand"
+                                        FontFamily="{DynamicResource Font.Family}"
+                                        FontSize="{DynamicResource Font.Size.Caption}"
+                                        Background="Transparent"
+                                        Foreground="{DynamicResource Brush.TextSecondary}"
+                                        BorderBrush="{DynamicResource Brush.Border}"
+                                        BorderThickness="1"
+                                        Visibility="{Binding HasImage, Converter={StaticResource BoolVis}}" />
+                            </StackPanel>
+                          </StackPanel>
                         </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

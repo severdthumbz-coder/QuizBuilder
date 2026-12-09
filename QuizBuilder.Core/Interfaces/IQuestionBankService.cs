@@ -40,6 +40,17 @@ public sealed class BankEntry
     /// </summary>
     public BankDifficulty Difficulty { get; set; } = BankDifficulty.Unspecified;
 
+    /// <summary>
+    /// Optional image for this bank entry, as a path within the bank's sidecar
+    /// image store (e.g. "question-bank-images/3f2a....png"). Null when no image
+    /// is attached. Distinct from <see cref="QuizBuilder.Core.Models.Question.ImageRelativePath"/>,
+    /// which is a path inside a quiz's .qbx package — a bank entry has no package,
+    /// so its image lives in the sidecar and is copied into the package when the
+    /// entry is pulled into a quiz. Nullable with a null default so files written
+    /// before b79 load unchanged.
+    /// </summary>
+    public string? ImageRelativePath { get; set; }
+
     public DateTimeOffset AddedUtc { get; set; } = DateTimeOffset.UtcNow;
 }
 
@@ -69,6 +80,29 @@ public interface IQuestionBankService
 
     /// <summary>Sets an entry's difficulty.</summary>
     void SetDifficulty(Guid entryId, BankDifficulty difficulty);
+
+    /// <summary>
+    /// Attaches an image to a bank entry. The bytes are written to the sidecar
+    /// image store (question-bank-images/ beside question-bank.json),
+    /// content-addressed by hash so identical images are stored once, and the
+    /// entry's <see cref="BankEntry.ImageRelativePath"/> is set to point at it.
+    /// Replacing an entry's image garbage-collects the old file if no other
+    /// entry still references it. Returns the stored relative path.
+    /// </summary>
+    string SetImage(Guid entryId, byte[] imageBytes, string originalFileName);
+
+    /// <summary>
+    /// Removes an entry's image reference and deletes the sidecar file if no
+    /// other entry references it.
+    /// </summary>
+    void ClearImage(Guid entryId);
+
+    /// <summary>
+    /// The bytes of a bank image by its sidecar-relative path, or null if the
+    /// path is empty or the file is missing. Used to preview the image and to
+    /// copy it into a quiz package when the entry is pulled into a quiz.
+    /// </summary>
+    byte[]? GetImage(string? relativePath);
 
     void Remove(Guid entryId);
 

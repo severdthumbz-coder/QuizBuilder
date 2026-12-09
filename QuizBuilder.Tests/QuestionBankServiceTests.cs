@@ -197,4 +197,105 @@ public class QuestionBankServiceTests : IDisposable
         service.Load();
         Assert.Empty(service.All());
     }
+
+    // ---- images (b79) ----
+
+    private static byte[] FakePng(byte seed) =>
+        new byte[] { 0x89, 0x50, 0x4E, 0x47, seed, seed, seed, 0x0D };
+
+    [Fact]
+    public void SetImageStoresInSidecarAndRoundTrips()
+    {
+        var service = new QuestionBankService(_dir);
+        var entry = service.Add(Mc());
+
+        var path = service.SetImage(entry.Id, FakePng(1), "diagram.png");
+
+        Assert.StartsWith("question-bank-images/", path);
+        Assert.EndsWith(".png", path);
+
+        // The sidecar file exists on disk.
+        var expectedDir = Path.Combine(_dir, "question-bank-images");
+        Assert.True(Directory.EnumerateFiles(expectedDir).Any());
+
+        // Reloading a fresh service sees the image reference and can read bytes.
+        var reloaded = new QuestionBankService(_dir);
+        reloaded.Load();
+        var reEntry = reloaded.All().Single();
+        Assert.Equal(path, reEntry.ImageRelativePath);
+        Assert.Equal(FakePng(1), reloaded.GetImage(reEntry.ImageRelativePath));
+    }
+
+    [Fact]
+    public void IdenticalImagesShareOneSidecarFile()
+    {
+        var service = new QuestionBankService(_dir);
+        var a = service.Add(Mc("a"));
+        var b = service.Add(Mc("b"));
+
+        var pa = service.SetImage(a.Id, FakePng(7), "x.png");
+        var pb = service.SetImage(b.Id, FakePng(7), "y.png"); // same bytes
+
+        Assert.Equal(pa, pb); // content-addressed
+        var dir = Path.Combine(_dir, "question-bank-images");
+        Assert.Single(Directory.EnumerateFiles(dir));
+    }
+
+    [Fact]
+    public void ClearImageDeletesTheSidecarFileWhenUnreferenced()
+    {
+        var service = new QuestionBankService(_dir);
+        var entry = service.Add(Mc());
+        var path = service.SetImage(entry.Id, FakePng(2), "p.png");
+
+        service.ClearImage(entry.Id);
+
+        Assert.Null(service.All().Single().ImageRelativePath);
+        Assert.Null(service.GetImage(path));
+        var dir = Path.Combine(_dir, "question-bank-images");
+        Assert.False(Directory.Exists(dir) && Directory.EnumerateFiles(dir).Any());
+    }
+
+    [Fact]
+    public void ClearImageKeepsAFileStillReferencedByAnotherEntry()
+    {
+        var service = new QuestionBankService(_dir);
+        var a = service.Add(Mc("a"));
+        var b = service.Add(Mc("b"));
+        service.SetImage(a.Id, FakePng(9), "x.png");
+        var shared = service.SetImage(b.Id, FakePng(9), "y.png"); // same bytes -> same file
+
+        service.ClearImage(a.Id);
+
+        // b still references it, so the file must survive and stay readable.
+        Assert.Equal(shared, service.All().First(e => e.Id == b.Id).ImageRelativePath);
+        Assert.Equal(FakePng(9), service.GetImage(shared));
+    }
+
+    [Fact]
+    public void ReplacingAnImageGarbageCollectsTheOldUniqueFile()
+    {
+        var service = new QuestionBankService(_dir);
+        var entry = service.Add(Mc());
+        var first = service.SetImage(entry.Id, FakePng(3), "a.png");
+        var second = service.SetImage(entry.Id, FakePng(4), "b.png");
+
+        Assert.NotEqual(first, second);
+        Assert.Null(service.GetImage(first));        // old file gone
+        Assert.Equal(FakePng(4), service.GetImage(second));
+        var dir = Path.Combine(_dir, "question-bank-images");
+        Assert.Single(Directory.EnumerateFiles(dir));
+    }
+
+    [Fact]
+    public void RemovingAnEntryDeletesItsImage()
+    {
+        var service = new QuestionBankService(_dir);
+        var entry = service.Add(Mc());
+        var path = service.SetImage(entry.Id, FakePng(5), "p.png");
+
+        service.Remove(entry.Id);
+
+        Assert.Null(service.GetImage(path));
+    }
 }

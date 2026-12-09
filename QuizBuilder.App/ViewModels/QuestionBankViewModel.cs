@@ -18,12 +18,16 @@ public sealed class BankEntryRowViewModel : ViewModelBase
         BankEntry entry,
         Action<Guid, IEnumerable<string?>?> setTags,
         Action<Guid, BankDifficulty> setDifficulty,
+        Func<Guid, byte[]?> loadImage,
+        Action<Guid> attachImage,
+        Action<Guid> clearImage,
         Action<Guid> remove,
         Action<Guid> addToQuiz)
     {
         Entry = entry;
         _setTags = setTags;
         _setDifficulty = setDifficulty;
+        _loadImage = loadImage;
         _tagsText = string.Join(", ", entry.Tags);
         _difficulty = entry.Difficulty;
 
@@ -32,16 +36,38 @@ public sealed class BankEntryRowViewModel : ViewModelBase
             ? "(no prompt)"
             : entry.Question.Prompt;
 
+        HasImage = !string.IsNullOrEmpty(entry.ImageRelativePath);
+
         RemoveCommand = new RelayCommand(() => remove(entry.Id));
         AddToQuizCommand = new RelayCommand(() => addToQuiz(entry.Id));
+        AttachImageCommand = new RelayCommand(() => attachImage(entry.Id));
+        ClearImageCommand = new RelayCommand(() => clearImage(entry.Id));
     }
+
+    private readonly Func<Guid, byte[]?> _loadImage;
 
     public BankEntry Entry { get; }
     public string Prompt { get; }
     public string TypeLabel { get; }
 
+    /// <summary>Whether this entry has an image attached.</summary>
+    public bool HasImage { get; }
+
+    /// <summary>Label on the attach button: add vs replace.</summary>
+    public string AttachImageLabel => HasImage ? "Replace image" : "Add image";
+
+    /// <summary>
+    /// The image bytes for a thumbnail, loaded lazily from the sidecar on first
+    /// access so building a long list of rows doesn't read every file up front.
+    /// Null when there's no image. The view binds this to an Image source via a
+    /// bytes→BitmapImage converter.
+    /// </summary>
+    public byte[]? ImageBytes => HasImage ? _loadImage(Entry.Id) : null;
+
     public RelayCommand RemoveCommand { get; }
     public RelayCommand AddToQuizCommand { get; }
+    public RelayCommand AttachImageCommand { get; }
+    public RelayCommand ClearImageCommand { get; }
 
     /// <summary>The difficulty choices shown in the row dropdown.</summary>
     public IReadOnlyList<BankDifficulty> DifficultyChoices { get; } = new[]
@@ -94,6 +120,7 @@ public sealed class QuestionBankViewModel : ViewModelBase
 {
     private readonly IQuestionBankService _bank;
     private readonly IQuizDocumentService _document;
+    private readonly IQuizPackageService _package;
     private readonly IUndoService _undo;
 
     private bool _isVisible;
@@ -107,10 +134,12 @@ public sealed class QuestionBankViewModel : ViewModelBase
     public QuestionBankViewModel(
         IQuestionBankService bank,
         IQuizDocumentService document,
+        IQuizPackageService package,
         IUndoService undo)
     {
         _bank = bank ?? throw new ArgumentNullException(nameof(bank));
         _document = document ?? throw new ArgumentNullException(nameof(document));
+        _package = package ?? throw new ArgumentNullException(nameof(package));
         _undo = undo ?? throw new ArgumentNullException(nameof(undo));
 
         Entries = new ObservableCollection<BankEntryRowViewModel>();
@@ -245,13 +274,41 @@ public sealed class QuestionBankViewModel : ViewModelBase
 
         foreach (var entry in entries)
             Entries.Add(new BankEntryRowViewModel(
-                entry, _bank.SetTags, _bank.SetDifficulty, RemoveEntry, AddEntryToQuiz));
+                entry, _bank.SetTags, _bank.SetDifficulty,
+                LoadEntryImage, RequestAttachImage, ClearEntryImage,
+                RemoveEntry, AddEntryToQuiz));
 
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(EmptyMessage));
     }
 
     private void RemoveEntry(Guid entryId) => _bank.Remove(entryId);
+
+    /// <summary>Thumbnail bytes for a row, read from the sidecar by entry id.</summary>
+    private byte[]? LoadEntryImage(Guid entryId)
+    {
+        var entry = _bank.All().FirstOrDefault(e => e.Id == entryId);
+        return entry is null ? null : _bank.GetImage(entry.ImageRelativePath);
+    }
+
+    /// <summary>
+    /// Raised when a row's Add/Replace-image button is pressed. The view handles
+    /// it (opens a file dialog, reads the bytes) and calls back into
+    /// <see cref="AttachImage"/> — the OpenFileDialog is a view concern, exactly
+    /// as on the editor's "Add image to question".
+    /// </summary>
+    public event EventHandler<Guid>? ImageAttachRequested;
+
+    private void RequestAttachImage(Guid entryId) =>
+        ImageAttachRequested?.Invoke(this, entryId);
+
+    /// <summary>Called by the view once the user has chosen an image file.</summary>
+    public void AttachImage(Guid entryId, byte[] bytes, string originalFileName)
+    {
+        _bank.SetImage(entryId, bytes, originalFileName);
+    }
+
+    private void ClearEntryImage(Guid entryId) => _bank.ClearImage(entryId);
 
     private void AddEntryToQuiz(Guid entryId)
     {
@@ -263,8 +320,26 @@ public sealed class QuestionBankViewModel : ViewModelBase
         // Clone so the quiz gets its own copy: editing it in the quiz must not
         // reach the bank, and adding the same bank question to two quizzes must
         // give each an independent question. Clone() also mints a fresh id.
+        var question = entry.Question.Clone();
+
+        // Bridge the two image stores: a bank entry's image lives in the bank
+        // sidecar; a quiz question's image lives in the .qbx package. Copy the
+        // bytes into the package and repoint the cloned question at the package
+        // path so the pulled question carries its picture. Both stores are
+        // content-addressed, so AddImage reuses an existing package entry if the
+        // same image is already there. If the sidecar bytes are gone, the
+        // question simply arrives image-free rather than failing the pull.
+        var bankImage = entry.ImageRelativePath;
+        if (!string.IsNullOrEmpty(bankImage))
+        {
+            var bytes = _bank.GetImage(bankImage);
+            question.ImageRelativePath = bytes is { Length: > 0 }
+                ? _package.AddImage(bytes, bankImage)
+                : null;
+        }
+
         _undo.CaptureBeforeChange("Add question from bank");
-        _document.AddQuestion(_targetSection.SectionId, entry.Question.Clone());
+        _document.AddQuestion(_targetSection.SectionId, question);
     }
 }
 
