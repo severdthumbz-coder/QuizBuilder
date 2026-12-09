@@ -1,10 +1,41 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 81 (stage `quizbuilder-android-parity`)
-**Deliverable:** `QuizBuilder v0.26.0.81.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b81 updates the DESKTOP guided tour for b78–b80 (question/bank images, bank tags+difficulty,
-answer-key export); Android tour needed no change (all three are desktop-authoring features). b80 is
-CI-GREEN, confirmed by J. J's 4-item batch is complete; only audio/video remains (deferred).**
+**Last shipped:** v0.26.0 build 82 (stage `quizbuilder-android-parity`)
+**Deliverable:** `QuizBuilder v0.26.0.82.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b82 is the top review blocker: migrates the remaining JSON stores (desktop + player) to
+crash-safe atomic writes. First fix from the full code review. b81 is CI-GREEN, confirmed by J.**
+
+---
+
+## b82 — crash-safe writes for all data stores (review blocker #1)
+
+**The review finding:** a torn write (crash / pulled drive / full disk mid-save) could truncate a JSON
+store, which Load then reads as empty → silent total data loss (bank, history, paused quizzes, review
+progress, streaks, player library).
+
+**Correction to the review writeup:** `AtomicFile` (temp-write + atomic swap + `.bak` recovery) already
+existed from b55 and was ALREADY used by `SettingsService` and `StudyActivityStore` — so 2 of the stores
+were safe; the finding was really "the other stores were never migrated to the existing helper", not
+"no atomic writes anywhere". Severity unchanged for the un-migrated ones.
+
+**Migrated to `AtomicFile.Write` + `RecoverIfInterrupted` on load:**
+- Core: `QuestionBankService`, `AttemptHistoryService`, `PausedAttemptService`, `ReviewProgressStore`.
+- Player: `QuizLibraryService` (the library index — player-only, uses `QuizBuilder.Core.Services.AtomicFile`).
+The Android player **is covered**: it consumes the same Core stores via `FileSystem.AppDataDirectory`
+(MauiProgram DI), so the Core migration fixes the player's history/paused/review/streaks for free; the
+library-index fix is the only player-specific change.
+
+**No new logic** — AtomicFile's behaviour was already proven in b55's port; this is adoption. New tests
+in QuestionBankServiceTests: recovery-from-.bak and live-file-always-complete. New validate check **[22]**
+fails the build if any of the 7 stores writes its own path with a bare `File.WriteAllText`. ALL 22 PASS.
+
+**Still open from the review (not yet built), in J's recommended order:** #3 lock answer after Check in
+study mode (player correctness); then the large-quiz perf cluster (#7 virtualize the desktop take/preview
+— MUST ship with a resume-scroll change since ContainerFromIndex returns null under virtualization — plus
+#6 thumbnail cache, #8 cached All() sort); #5 derive sidecar image extension from bytes can ride any bank
+build. Full review doc: see the review delivered in chat on 2026-12-09.
+
+---
 
 ---
 

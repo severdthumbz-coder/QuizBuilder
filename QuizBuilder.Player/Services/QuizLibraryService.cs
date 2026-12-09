@@ -66,6 +66,7 @@ public sealed class QuizLibraryService
 
         try
         {
+            QuizBuilder.Core.Services.AtomicFile.RecoverIfInterrupted(IndexPath);
             if (!File.Exists(IndexPath)) return;
             var json = File.ReadAllText(IndexPath);
             var entries = JsonSerializer.Deserialize<List<LibraryEntry>>(json, JsonOptions);
@@ -174,7 +175,10 @@ public sealed class QuizLibraryService
         try
         {
             Directory.CreateDirectory(LibraryDir);
-            File.WriteAllText(IndexPath, JsonSerializer.Serialize(_entries, JsonOptions));
+            var json = JsonSerializer.Serialize(_entries, JsonOptions);
+            // Crash-safe swap so a torn write can't truncate the library index
+            // (which Load would read as empty, dropping every imported quiz).
+            QuizBuilder.Core.Services.AtomicFile.Write(IndexPath, tmp => File.WriteAllText(tmp, json));
         }
         catch
         {

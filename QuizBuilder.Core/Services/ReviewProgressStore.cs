@@ -80,6 +80,8 @@ public sealed class ReviewProgressStore : IReviewProgressStore
 
         try
         {
+            AtomicFile.RecoverIfInterrupted(_path);
+
             if (File.Exists(_path))
             {
                 var json = File.ReadAllText(_path);
@@ -100,7 +102,7 @@ public sealed class ReviewProgressStore : IReviewProgressStore
         try
         {
             var json = JsonSerializer.Serialize(_states, SettingsService.JsonOptions);
-            File.WriteAllText(_path, json);
+            AtomicFile.Write(_path, tmp => File.WriteAllText(tmp, json));
         }
         catch
         {

@@ -110,6 +110,10 @@ public sealed class AttemptHistoryService : IAttemptHistoryService
 
     public void Load()
     {
+        // Heal a backup left by a crash mid atomic-replace before deciding the
+        // file is missing.
+        AtomicFile.RecoverIfInterrupted(_path);
+
         // A missing file is the normal first run, not an error.
         if (!File.Exists(_path))
         {
@@ -139,7 +143,9 @@ public sealed class AttemptHistoryService : IAttemptHistoryService
         {
             var json = JsonSerializer.Serialize(_attempts, SettingsService.JsonOptions);
 
-            File.WriteAllText(_path, json);
+            // Crash-safe swap so a torn write can't truncate the history file to
+            // nothing (Load would then read it as empty, losing every attempt).
+            AtomicFile.Write(_path, tmp => File.WriteAllText(tmp, json));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

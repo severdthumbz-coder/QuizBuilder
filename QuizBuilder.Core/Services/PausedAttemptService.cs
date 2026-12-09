@@ -95,6 +95,8 @@ public sealed class PausedAttemptService : IPausedAttemptService
 
     public void Load()
     {
+        AtomicFile.RecoverIfInterrupted(_path);
+
         if (!File.Exists(_path))
         {
             _attempts = new List<PausedAttempt>();
@@ -122,7 +124,7 @@ public sealed class PausedAttemptService : IPausedAttemptService
         {
             var json = JsonSerializer.Serialize(_attempts, SettingsService.JsonOptions);
 
-            File.WriteAllText(_path, json);
+            AtomicFile.Write(_path, tmp => File.WriteAllText(tmp, json));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

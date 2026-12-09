@@ -218,6 +218,10 @@ public sealed class QuestionBankService : IQuestionBankService
 
     public void Load()
     {
+        // Heal a backup left by a crash during an atomic replace's fallback path
+        // (the target would be missing with a .bak beside it).
+        AtomicFile.RecoverIfInterrupted(_path);
+
         if (!File.Exists(_path))
         {
             _entries = new List<BankEntry>();
@@ -254,7 +258,10 @@ public sealed class QuestionBankService : IQuestionBankService
         {
             var json = JsonSerializer.Serialize(_entries, SettingsService.JsonOptions);
 
-            File.WriteAllText(_path, json);
+            // Crash-safe: write a temp file then atomically swap it in, so a
+            // crash or pulled drive mid-write can't truncate the live bank to
+            // nothing (which Load would then read as empty, losing everything).
+            AtomicFile.Write(_path, tmp => File.WriteAllText(tmp, json));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

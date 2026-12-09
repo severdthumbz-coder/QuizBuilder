@@ -964,6 +964,49 @@ def check_answer_key_export():
         ok("answer-key export wired from option through to the Publish button")
 
 
+def check_atomic_store_writes():
+    """
+    [22] Every JSON data store persists through AtomicFile, never a bare
+    File.WriteAllText over its live file.
+
+    A direct write truncates the target the instant it opens; a crash or pulled
+    drive mid-write then leaves a half-file that Load reads as empty — silently
+    wiping the store (bank, history, settings, review progress, streaks, paused
+    attempts, player library). AtomicFile writes a temp then swaps, and keeps a
+    recoverable .bak. Guard that no store file writes its own persistence path
+    directly. (b55 added AtomicFile; b82 finished migrating the stragglers.)
+    """
+    print("\n[22] JSON stores write atomically (no bare File.WriteAllText on a store path)")
+
+    stores = [
+        "QuizBuilder.Core/Services/QuestionBankService.cs",
+        "QuizBuilder.Core/Services/AttemptHistoryService.cs",
+        "QuizBuilder.Core/Services/PausedAttemptService.cs",
+        "QuizBuilder.Core/Services/ReviewProgressStore.cs",
+        "QuizBuilder.Core/Services/StudyActivityStore.cs",
+        "QuizBuilder.Core/Services/SettingsService.cs",
+        "QuizBuilder.Player/Services/QuizLibraryService.cs",
+    ]
+
+    # A bare write to the store's own path, by its common variable names.
+    offenders = re.compile(r"File\.WriteAllText\(\s*(_path|_settingsPath|IndexPath)\b")
+
+    for rel in stores:
+        path = os.path.join(ROOT, rel)
+        if not os.path.exists(path):
+            fail(f"{rel} is missing")
+            continue
+        src = open(path, encoding="utf-8").read()
+        if offenders.search(src):
+            fail(f"{rel} writes its store path with a bare File.WriteAllText "
+                 f"(use AtomicFile.Write — a torn write wipes the store)")
+        if "AtomicFile" not in src:
+            fail(f"{rel} never references AtomicFile (should persist through it)")
+
+    if not failures:
+        ok("all JSON stores persist through AtomicFile")
+
+
 def main():
     print("=" * 60)
     print("  Quiz Builder pre-build validation")
@@ -990,6 +1033,7 @@ def main():
     check_bank_tagging()
     check_bank_images()
     check_answer_key_export()
+    check_atomic_store_writes()
 
     print("\n" + "=" * 60)
     if failures:

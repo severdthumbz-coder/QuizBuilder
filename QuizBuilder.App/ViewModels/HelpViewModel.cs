@@ -122,6 +122,10 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 82, "2026-12-09", new[]
+        {
+            "Reliability: your saved data — the question bank, attempt history, paused quizzes, study progress and streaks, and (on the mobile app) your quiz library — is now written crash-safely. If the app or device is interrupted mid-save, the previous good copy is kept and restored automatically instead of the file being lost. This closes a risk where an ill-timed crash could have emptied one of these files.",
+        }),
         new VersionEntry("0.26.0", 81, "2026-12-09", new[]
         {
             "Guided tour updated to mention the latest additions: attaching images to questions and bank entries, organising the question bank by tag and difficulty, and the new printable answer-key export.",

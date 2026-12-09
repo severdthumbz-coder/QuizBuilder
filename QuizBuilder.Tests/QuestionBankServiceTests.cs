@@ -298,4 +298,50 @@ public class QuestionBankServiceTests : IDisposable
 
         Assert.Null(service.GetImage(path));
     }
+
+    // ---- crash-safe persistence (b82) ----
+
+    [Fact]
+    public void LoadRecoversFromABackupLeftByAnInterruptedWrite()
+    {
+        // Simulate a crash during the atomic-replace fallback: the live file is
+        // gone, but a sibling .bak holds the last good content. Load must heal it
+        // rather than treating the bank as empty.
+        var seed = new QuestionBankService(_dir);
+        seed.Add(Mc("survives a crash"), new[] { "Important" });
+
+        var live = Path.Combine(_dir, "question-bank.json");
+        var bak = live + ".bak";
+        File.Move(live, bak);          // target missing, .bak present
+        Assert.False(File.Exists(live));
+
+        var recovered = new QuestionBankService(_dir);
+        recovered.Load();
+
+        var entry = recovered.All().Single();
+        Assert.Equal("survives a crash", entry.Question.Prompt);
+        Assert.Equal(new[] { "Important" }, entry.Tags);
+        Assert.True(File.Exists(live));   // promoted back into place
+    }
+
+    [Fact]
+    public void AMidWriteLossOfTheTempNeverTouchesTheLiveFile()
+    {
+        // The live file must remain intact and parseable across saves — the
+        // whole point of the atomic swap. (We can't force a real crash in a unit
+        // test, but we can assert the live file is always complete after a save.)
+        var service = new QuestionBankService(_dir);
+        service.Add(Mc("one"));
+        service.Add(Mc("two"));
+
+        var live = Path.Combine(_dir, "question-bank.json");
+        Assert.True(File.Exists(live));
+
+        var reloaded = new QuestionBankService(_dir);
+        reloaded.Load();
+        Assert.Equal(2, reloaded.All().Count);
+
+        // No stray temp left behind.
+        Assert.False(File.Exists(live + ".tmp"));
+    }
 }
