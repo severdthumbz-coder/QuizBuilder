@@ -122,6 +122,10 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 77, "2026-12-08", new[]
+        {
+            "Guided tour refreshed on both apps to cover the newest features: immediate-feedback study mode (the “Check answer” button), the “allow going back to change earlier answers” setting, and resuming a paused quiz at the first unanswered question. On the mobile player the tour will show once more for existing users so they see what's new.",
+        }),
         new VersionEntry("0.26.0", 76, "2026-12-08", new[]
         {
             "Resume now drops you at the first unanswered question instead of back at question 1 — so pausing and resuming a long quiz no longer means scrolling (or tapping Next) past everything you've already answered. On the mobile player it opens on that question; on the desktop it scrolls there automatically.",

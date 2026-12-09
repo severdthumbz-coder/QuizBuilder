@@ -32,11 +32,11 @@ public static class OnboardingContent
             TabIndex: Tab(NavDestination.QuizBuilder)),
 
         new("Set it up and style it",
-            "Settings controls grading, question selection, timing, and whether answer explanations are shown when a quiz is finished; Theme controls colours and type. Each question can carry an optional explanation and a hint, and the Ω button above the editor inserts special characters like ® and ™. You can turn these onboarding helpers off in Settings whenever you like.",
+            "Settings controls grading, question selection, timing, and whether answer explanations are shown when a quiz is finished; Theme controls colours and type. Turn on “Immediate feedback” to study rather than test — each question gets a “Check answer” button that shows right/wrong and the explanation as you go — or “Allow going back to change earlier answers” off for first-instinct, exam-style sittings. Each question can carry an optional explanation and a hint, and the Ω button above the editor inserts special characters like ® and ™. You can turn these onboarding helpers off in Settings whenever you like.",
             TabIndex: Tab(NavDestination.Settings)),
 
         new("Check it, then take it",
-            "Preview shows the quiz as students will see it, and Take lets you sit it yourself and practise the questions you got wrong. The Analytics tab turns your attempts into progress, areas to improve by section, and a rough estimate of what it takes to pass.",
+            "Preview shows the quiz as students will see it, and Take lets you sit it yourself and practise the questions you got wrong. Pause any time and pick up later right where you left off — resuming drops you at the first unanswered question, not back at the start. The Analytics tab turns your attempts into progress, areas to improve by section, and a rough estimate of what it takes to pass.",
             TabIndex: Tab(NavDestination.Preview)),
 
         new("Study tools",

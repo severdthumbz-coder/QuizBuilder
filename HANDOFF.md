@@ -1,9 +1,39 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 76 (stage `quizbuilder-android-parity`)
-**Deliverable:** `QuizBuilder v0.26.0.76.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b76 adds resume-at-last-answered + the "Allow going back to change earlier answers" author
-toggle, both surfaces. Built on b75's green CI; not yet CI-confirmed for b76.**
+**Last shipped:** v0.26.0 build 77 (stage `quizbuilder-android-parity`)
+**Deliverable:** `QuizBuilder v0.26.0.77.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b77 is a guided-tour refresh (copy-only) covering immediate feedback, the back-nav toggle,
+and resume-where-you-left-off, on both apps. b76 (resume + back-nav) is CI-GREEN, confirmed by J.**
+
+---
+
+## b77 — guided tour brought current (copy-only)
+
+**Why:** audited both tours against the full changelog. They were last refreshed in b61 and did NOT mention
+three features shipped since: immediate feedback (b70/b75), resume-at-first-unanswered (b76), and the
+"allow going back" toggle (b76). Everything else (explanations, hints, Ω special chars, analytics,
+practise-wrong, study cards/flash cards, review + streaks, question bank, publish, GitHub, CSV import)
+was already covered and left as-is.
+
+**Changes — no new steps, folded into existing ones to keep the step counts (desktop 7, Android 5):**
+- Desktop `OnboardingContent.cs`: "Set it up and style it" step now mentions Immediate feedback and the
+  back-nav toggle; "Check it, then take it" step now mentions pause/resume landing at the first unanswered
+  question.
+- Player `GuidedTourViewModel.cs` / `PlayerTourContent`: "Take it" step now mentions immediate feedback
+  and the smarter resume. **SeenKey bumped v1 → v2** so existing users see the tour once more (this is the
+  intended mechanism — the comment on SeenKey documents it).
+
+Copy-only; no logic, so nothing to port. validate.py: ALL 18 PASS.
+
+**Outstanding backlog as of b77 (nothing in-flight; J to prioritise):**
+- **Spell/grammar tier-3:** offline spell-check engine + provider layer are built (b20); the *by-section
+  review UI* on the QuizBuilder tab and the opt-in AI grammar pass (Off/Claude/custom endpoint, key via
+  encrypted-token machinery) are spec'd but NOT built. Largest remaining coherent feature.
+- **Nice-to-haves, never built:** question-bank images; multiple tags / difficulty on bank entries
+  (currently one free-text category); printable graded answer key; audio/video in questions (big lift).
+- **Explicitly declined / off-roadmap:** per-question timing (not a speedrun); dark mode (already exists —
+  "Dark Exam" theme); per-question "lock this one" nav control; desktop sequential one-at-a-time take.
+- **iOS:** builds as a canary in CI but not shipped — J's call.
 
 ---
 

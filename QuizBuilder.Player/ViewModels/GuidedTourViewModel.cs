@@ -22,7 +22,8 @@ public sealed record TourStep(string Title, string Body);
 public partial class GuidedTourViewModel : ObservableObject
 {
     // Bumped if the steps change enough that returning users should see it again.
-    private const string SeenKey = "guided_tour_seen_v1";
+    // v2 (b77): added immediate-feedback study mode and resume-where-you-left-off.
+    private const string SeenKey = "guided_tour_seen_v2";
 
     private readonly IReadOnlyList<TourStep> _steps = PlayerTourContent.Steps;
 
@@ -106,7 +107,7 @@ public static class PlayerTourContent
 
         new TourStep(
             "Take it",
-            "“Start quiz” runs the quiz as the author set it up — timing, pass mark and question order included. You can pause partway and resume later from the home screen."),
+            "“Start quiz” runs the quiz as the author set it up — timing, pass mark and question order included. Flip “Immediate feedback” on first and each question gets a “Check answer” button that shows right/wrong and the explanation as you go — great for studying. You can pause partway and resume later; resuming picks up at the first question you haven't answered yet, not back at the start."),
 
         new TourStep(
             "Study, don't just test",
