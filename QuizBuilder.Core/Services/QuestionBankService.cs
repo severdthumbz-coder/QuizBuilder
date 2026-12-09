@@ -27,31 +27,28 @@ public sealed class QuestionBankService : IQuestionBankService
     public IReadOnlyList<BankEntry> All() =>
         _entries.OrderByDescending(e => e.AddedUtc).ToList();
 
-    public IReadOnlyList<string> Categories() =>
-        _entries
-            .Select(e => e.Category)
-            .Where(c => !string.IsNullOrWhiteSpace(c))
-            .Select(c => c!.Trim())
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+    public IReadOnlyList<string> Tags() =>
+        BankTagging.DistinctTags(_entries.Select(e => (IReadOnlyList<string>)e.Tags));
 
-    public BankEntry Add(Question question, string? category)
+    public BankEntry Add(Question question, IEnumerable<string?>? tags = null,
+                         BankDifficulty difficulty = BankDifficulty.Unspecified)
     {
         ArgumentNullException.ThrowIfNull(question);
 
         // Clone on the way in so the bank owns an independent copy. Clone() also
         // mints a fresh question id, and images are dropped by not carrying a
         // package: ImageRelativePath rides along on the clone but points at a
-        // package the bank does not have, so it is cleared to keep bank questions
-        // genuinely text-only and self-contained.
+        // package the bank does not have, so it is cleared here. (A bank entry's
+        // image, from b79, is stored separately in the sidecar and attached via
+        // SetImage, not carried on the question's package path.)
         var stored = question.Clone();
         stored.ImageRelativePath = null;
 
         var entry = new BankEntry
         {
             Question = stored,
-            Category = Normalise(category),
+            Tags = BankTagging.NormaliseTags(tags),
+            Difficulty = difficulty,
         };
 
         _entries.Add(entry);
@@ -61,12 +58,23 @@ public sealed class QuestionBankService : IQuestionBankService
         return entry;
     }
 
-    public void SetCategory(Guid entryId, string? category)
+    public void SetTags(Guid entryId, IEnumerable<string?>? tags)
     {
         var entry = _entries.FirstOrDefault(e => e.Id == entryId);
         if (entry is null) return;
 
-        entry.Category = Normalise(category);
+        entry.Tags = BankTagging.NormaliseTags(tags);
+        entry.Category = null; // legacy field retired once the entry is edited
+        Persist();
+        BankChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SetDifficulty(Guid entryId, BankDifficulty difficulty)
+    {
+        var entry = _entries.FirstOrDefault(e => e.Id == entryId);
+        if (entry is null) return;
+
+        entry.Difficulty = difficulty;
         Persist();
         BankChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -94,18 +102,22 @@ public sealed class QuestionBankService : IQuestionBankService
 
             _entries = JsonSerializer.Deserialize<List<BankEntry>>(json, SettingsService.JsonOptions)
                        ?? new List<BankEntry>();
+
+            // Migrate the legacy single Category into Tags for any entry written
+            // before b78. Idempotent: an entry that already has tags keeps them
+            // and its stale Category is cleared, so this converges and new saves
+            // carry Tags alone. Mirrors tools/port/bank_tags_port.py:migrate.
+            foreach (var entry in _entries)
+            {
+                entry.Tags = BankTagging.Migrate(entry.Tags, entry.Category);
+                entry.Category = null;
+            }
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
             // A corrupt or unreadable bank should not stop the app; start empty.
             _entries = new List<BankEntry>();
         }
-    }
-
-    private static string? Normalise(string? category)
-    {
-        var trimmed = category?.Trim();
-        return string.IsNullOrEmpty(trimmed) ? null : trimmed;
     }
 
     private void Persist()

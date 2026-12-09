@@ -122,6 +122,11 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 78, "2026-12-08", new[]
+        {
+            "Question bank: each saved question can now carry multiple tags and a difficulty (Easy/Medium/Hard), instead of a single category. Type tags as a comma-separated list on the question's row, pick a difficulty, and filter the bank by a tag and/or a difficulty.",
+            "Your existing bank carries over automatically: the old single category becomes the question's first tag the next time the bank loads. Nothing is lost.",
+        }),
         new VersionEntry("0.26.0", 77, "2026-12-08", new[]
         {
             "Guided tour refreshed on both apps to cover the newest features: immediate-feedback study mode (the “Check answer” button), the “allow going back to change earlier answers” setting, and resuming a paused quiz at the first unanswered question. On the mobile player the tour will show once more for existing users so they see what's new.",

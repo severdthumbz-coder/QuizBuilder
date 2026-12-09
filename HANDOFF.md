@@ -1,9 +1,38 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 77 (stage `quizbuilder-android-parity`)
-**Deliverable:** `QuizBuilder v0.26.0.77.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b77 is a guided-tour refresh (copy-only) covering immediate feedback, the back-nav toggle,
-and resume-where-you-left-off, on both apps. b76 (resume + back-nav) is CI-GREEN, confirmed by J.**
+**Last shipped:** v0.26.0 build 78 (stage `quizbuilder-android-parity`)
+**Deliverable:** `QuizBuilder v0.26.0.78.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b78 replaces the bank's single Category with multiple tags + a difficulty, migrating old
+files. First of a 3-build run J requested (b78 tags/difficulty → b79 bank images → b80 answer-key
+export; audio/video deferred). b77 is CI-GREEN, confirmed by J.**
+
+---
+
+## b78 — question-bank tags + difficulty (J request 2 of a 4-item batch)
+
+**Replaces** `BankEntry.Category` (one free-text string) with `List<string> Tags` + `BankDifficulty`
+enum (Unspecified/Easy/Medium/Hard). `Category` stays on the model ONLY so old question-bank.json files
+deserialize; on load the service migrates a non-empty Category into Tags (when Tags empty) then clears
+it, so new saves carry Tags alone. Idempotent & convergent.
+
+**Shared pure logic:** `QuizBuilder.Core/Services/BankTagging.cs` — `NormaliseTags` (trim/blank/dedupe
+ci, order-preserving), `Migrate`, `MatchesFilter` (tag AND difficulty; null/Unspecified = any),
+`DistinctTags`. Proven in `tools/port/bank_tags_port.py`, tested in `BankTaggingTests` +
+`QuestionBankServiceTests` (incl. a raw-JSON legacy-migration test). New validate check **[19]**.
+
+**Service API changed** (`IQuestionBankService`): `Add(q, tags?, difficulty?)`, `SetTags`,
+`SetDifficulty`, `Tags()` replace `Add(q, category)`, `SetCategory`, `Categories()`. Callers updated:
+`QuizBuilderViewModel.SaveToBank` (no args now) and `QuestionBankViewModel` (tag+difficulty filters,
+comma-separated tag editing, difficulty combo). New `BankDifficultyLabelConverter` renders Unspecified
+as "Any difficulty".
+
+**UI:** bank tab filter bar = Tag combo + Difficulty combo (+ existing Add-to-section). Each row = tags
+textbox (comma-separated) + difficulty combo + Add to quiz + Delete.
+
+validate.py: ALL 19 PASS. (WPF-only; can't compile here — CI is the proof, but this is desktop WPF not
+MAUI so the risk is ordinary.)
+
+---
 
 ---
 
@@ -26,11 +55,18 @@ was already covered and left as-is.
 Copy-only; no logic, so nothing to port. validate.py: ALL 18 PASS.
 
 **Outstanding backlog as of b77 (nothing in-flight; J to prioritise):**
-- **Spell/grammar tier-3:** offline spell-check engine + provider layer are built (b20); the *by-section
-  review UI* on the QuizBuilder tab and the opt-in AI grammar pass (Off/Claude/custom endpoint, key via
-  encrypted-token machinery) are spec'd but NOT built. Largest remaining coherent feature.
-- **Nice-to-haves, never built:** question-bank images; multiple tags / difficulty on bank entries
-  (currently one free-text category); printable graded answer key; audio/video in questions (big lift).
+- **[CORRECTION b78] Spell/grammar tier-3 is DONE, not pending.** An earlier handoff note (predating the
+  work, pre-compaction) listed the review UI + AI pass as "not built". On audit at b78 the code is all
+  present and wired: `LocalEndpointReviewProvider`, `ClaudeReviewProvider`, `DispatchingGrammarProvider`
+  (DI in App.xaml.cs), `GrammarCheckWindow` + `GrammarCheckViewModel` (scope = section/study-cards/whole
+  quiz, accept/reject diff rows, undo via SpellFixApplier, cancellable), an "AI grammar check" button on
+  the QuizBuilder tab, and Settings provider dropdown (Off / Local endpoint / Claude) with cloud-data
+  notice and API-key handling. The offline spell-check + manual-correction entry (b65) is also shipped.
+  Nothing left to build here. **[LESSON reinforced] trust the code over the handoff prose — the notes
+  lag, especially across compactions.**
+- **Nice-to-haves:** ~~multiple tags / difficulty on bank entries~~ (DONE b78); question-bank images
+  (b79, in progress); printable graded answer key (b80, planned); audio/video in questions (big lift,
+  deferred by J to later).
 - **Explicitly declined / off-roadmap:** per-question timing (not a speedrun); dark mode (already exists —
   "Dark Exam" theme); per-question "lock this one" nav control; desktop sequential one-at-a-time take.
 - **iOS:** builds as a canary in CI but not shipped — J's call.

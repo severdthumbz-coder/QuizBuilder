@@ -11,8 +11,9 @@ namespace QuizBuilder.Tests;
 /// <summary>
 /// The reusable question bank store. The invariants that matter: a stored
 /// question is an independent copy (editing the source must not reach the bank),
-/// bank questions are text-only, entries round-trip to disk with their
-/// polymorphic type intact, and categories drive filtering.
+/// entries round-trip to disk with their polymorphic type intact, tags and
+/// difficulty drive filtering, and the legacy single Category migrates into tags
+/// for files written before b78.
 /// </summary>
 public class QuestionBankServiceTests : IDisposable
 {
@@ -41,13 +42,14 @@ public class QuestionBankServiceTests : IDisposable
     public void AddStoresACopyThatSurvivesReload()
     {
         var service = new QuestionBankService(_dir);
-        service.Add(Mc("Capital of France?"), "Geography");
+        service.Add(Mc("Capital of France?"), new[] { "Geography" }, BankDifficulty.Easy);
 
         var reloaded = new QuestionBankService(_dir);
         reloaded.Load();
 
         var entry = reloaded.All().Single();
-        Assert.Equal("Geography", entry.Category);
+        Assert.Equal(new[] { "Geography" }, entry.Tags);
+        Assert.Equal(BankDifficulty.Easy, entry.Difficulty);
         Assert.IsType<MultipleChoiceSingleQuestion>(entry.Question);
         Assert.Equal("Capital of France?", entry.Question.Prompt);
     }
@@ -58,26 +60,26 @@ public class QuestionBankServiceTests : IDisposable
         var source = Mc("original");
 
         var service = new QuestionBankService(_dir);
-        var entry = service.Add(source, null);
+        var entry = service.Add(source);
 
-        // Mutating the source afterwards must not change what the bank holds.
         source.Prompt = "changed";
 
         Assert.Equal("original", entry.Question.Prompt);
-        // And the stored copy has its own id.
         Assert.NotEqual(source.Id, entry.Question.Id);
     }
 
     [Fact]
-    public void BankQuestionsAreTextOnly()
+    public void BankEntryQuestionDropsItsPackageImagePath()
     {
+        // The question's package-relative image path is cleared on the way in
+        // (a bank entry's own image is a separate concern, stored in the sidecar
+        // from b79). This keeps the cloned question self-consistent.
         var withImage = Mc();
         withImage.ImageRelativePath = "images/abc123.png";
 
         var service = new QuestionBankService(_dir);
-        var entry = service.Add(withImage, null);
+        var entry = service.Add(withImage);
 
-        // The image reference is dropped: the bank has no package to resolve it.
         Assert.Null(entry.Question.ImageRelativePath);
     }
 
@@ -85,11 +87,11 @@ public class QuestionBankServiceTests : IDisposable
     public void PolymorphicTypesRoundTrip()
     {
         var service = new QuestionBankService(_dir);
-        service.Add(Mc(), "A");
-        service.Add(new TrueFalseQuestion { Prompt = "T?", Points = 1, CorrectAnswer = true }, "B");
+        service.Add(Mc(), new[] { "A" });
+        service.Add(new TrueFalseQuestion { Prompt = "T?", Points = 1, CorrectAnswer = true }, new[] { "B" });
 
         var essay = new EssayQuestion { Prompt = "Discuss", Points = 5 };
-        service.Add(essay, "C");
+        service.Add(essay, new[] { "C" });
 
         var reloaded = new QuestionBankService(_dir);
         reloaded.Load();
@@ -101,47 +103,71 @@ public class QuestionBankServiceTests : IDisposable
     }
 
     [Fact]
-    public void CategoriesAreDistinctSortedAndBlankFree()
+    public void TagsAreDistinctSortedAndBlankFree()
     {
         var service = new QuestionBankService(_dir);
-        service.Add(Mc(), "Geography");
-        service.Add(Mc(), "algebra");
-        service.Add(Mc(), "Geography");   // duplicate
-        service.Add(Mc(), "   ");         // blank -> ignored
-        service.Add(Mc(), null);          // none -> ignored
+        service.Add(Mc(), new[] { "Geography", "Maps" });
+        service.Add(Mc(), new[] { "algebra" });
+        service.Add(Mc(), new[] { "GEOGRAPHY" });    // duplicate (case-insensitive)
+        service.Add(Mc(), new string?[] { "   " });  // blank -> ignored
+        service.Add(Mc());                           // none
 
-        var categories = service.Categories();
+        var tags = service.Tags();
 
-        Assert.Equal(new[] { "algebra", "Geography" }, categories); // sorted, case-insensitive, deduped
+        Assert.Equal(new[] { "algebra", "Geography", "Maps" }, tags);
     }
 
     [Fact]
-    public void SetCategoryUpdatesInPlace()
+    public void SetTagsReplacesAndNormalises()
     {
         var service = new QuestionBankService(_dir);
-        var entry = service.Add(Mc(), "old");
+        var entry = service.Add(Mc(), new[] { "old" });
 
-        service.SetCategory(entry.Id, "new");
+        service.SetTags(entry.Id, new[] { " new ", "new", "Second" });
 
-        Assert.Equal("new", service.All().Single().Category);
+        Assert.Equal(new[] { "new", "Second" }, service.All().Single().Tags);
     }
 
     [Fact]
-    public void SetCategoryTrimsAndNullsBlanks()
+    public void SetDifficultyUpdatesInPlace()
     {
         var service = new QuestionBankService(_dir);
-        var entry = service.Add(Mc(), "x");
+        var entry = service.Add(Mc());
 
-        service.SetCategory(entry.Id, "   ");
+        service.SetDifficulty(entry.Id, BankDifficulty.Hard);
 
-        Assert.Null(service.All().Single().Category);
+        Assert.Equal(BankDifficulty.Hard, service.All().Single().Difficulty);
+    }
+
+    [Fact]
+    public void LegacyCategoryMigratesIntoTagsOnLoad()
+    {
+        // Simulate a pre-b78 file: an entry that has only a Category, no Tags.
+        var legacy = """
+        [
+          {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "question": { "$kind": "mc-single", "prompt": "Legacy?", "points": 1, "choices": [] },
+            "category": "Chapter 7",
+            "addedUtc": "2026-01-01T00:00:00+00:00"
+          }
+        ]
+        """;
+        File.WriteAllText(Path.Combine(_dir, "question-bank.json"), legacy);
+
+        var service = new QuestionBankService(_dir);
+        service.Load();
+
+        var entry = service.All().Single();
+        Assert.Equal(new[] { "Chapter 7" }, entry.Tags);
+        Assert.Null(entry.Category); // retired after migration
     }
 
     [Fact]
     public void RemoveDeletesFromDiskToo()
     {
         var service = new QuestionBankService(_dir);
-        var entry = service.Add(Mc(), null);
+        var entry = service.Add(Mc());
         service.Remove(entry.Id);
 
         Assert.Empty(service.All());
@@ -155,9 +181,9 @@ public class QuestionBankServiceTests : IDisposable
     public void AllIsNewestFirst()
     {
         var service = new QuestionBankService(_dir);
-        var first = service.Add(Mc("first"), null);
+        var first = service.Add(Mc("first"));
         System.Threading.Thread.Sleep(5);
-        var second = service.Add(Mc("second"), null);
+        var second = service.Add(Mc("second"));
 
         var all = service.All();
         Assert.Equal(second.Id, all[0].Id);

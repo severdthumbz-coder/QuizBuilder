@@ -1,20 +1,31 @@
 using System.Collections.ObjectModel;
 using QuizBuilder.Core.Interfaces;
 using QuizBuilder.Core.Models;
+using QuizBuilder.Core.Services;
 
 namespace QuizBuilder.App.ViewModels;
 
-/// <summary>One bank entry, as a row: a preview of the question and its category.</summary>
+/// <summary>One bank entry, as a row: a preview of the question, its tags
+/// (edited as a comma-separated list) and its difficulty.</summary>
 public sealed class BankEntryRowViewModel : ViewModelBase
 {
-    private readonly Action<Guid, string?> _setCategory;
-    private string? _category;
+    private readonly Action<Guid, IEnumerable<string?>?> _setTags;
+    private readonly Action<Guid, BankDifficulty> _setDifficulty;
+    private string _tagsText;
+    private BankDifficulty _difficulty;
 
-    public BankEntryRowViewModel(BankEntry entry, Action<Guid, string?> setCategory, Action<Guid> remove, Action<Guid> addToQuiz)
+    public BankEntryRowViewModel(
+        BankEntry entry,
+        Action<Guid, IEnumerable<string?>?> setTags,
+        Action<Guid, BankDifficulty> setDifficulty,
+        Action<Guid> remove,
+        Action<Guid> addToQuiz)
     {
         Entry = entry;
-        _setCategory = setCategory;
-        _category = entry.Category;
+        _setTags = setTags;
+        _setDifficulty = setDifficulty;
+        _tagsText = string.Join(", ", entry.Tags);
+        _difficulty = entry.Difficulty;
 
         TypeLabel = entry.Question.KindDisplayName;
         Prompt = string.IsNullOrWhiteSpace(entry.Question.Prompt)
@@ -32,19 +43,46 @@ public sealed class BankEntryRowViewModel : ViewModelBase
     public RelayCommand RemoveCommand { get; }
     public RelayCommand AddToQuizCommand { get; }
 
-    /// <summary>Editable category; committed to the store on change.</summary>
-    public string? Category
+    /// <summary>The difficulty choices shown in the row dropdown.</summary>
+    public IReadOnlyList<BankDifficulty> DifficultyChoices { get; } = new[]
     {
-        get => _category;
+        BankDifficulty.Unspecified, BankDifficulty.Easy,
+        BankDifficulty.Medium, BankDifficulty.Hard,
+    };
+
+    /// <summary>
+    /// Editable tags as a comma-separated string; split and committed to the
+    /// store on change. Normalisation (trim/de-dupe) happens in the service, so
+    /// what the store keeps is clean even if the text is messy.
+    /// </summary>
+    public string TagsText
+    {
+        get => _tagsText;
         set
         {
-            if (_category == value) return;
+            if (_tagsText == value) return;
 
-            _category = value;
+            _tagsText = value;
             OnPropertyChanged();
-            _setCategory(Entry.Id, value);
+            _setTags(Entry.Id, SplitTags(value));
         }
     }
+
+    public BankDifficulty Difficulty
+    {
+        get => _difficulty;
+        set
+        {
+            if (_difficulty == value) return;
+
+            _difficulty = value;
+            OnPropertyChanged();
+            _setDifficulty(Entry.Id, value);
+        }
+    }
+
+    private static IEnumerable<string?> SplitTags(string? text) =>
+        (text ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }
 
 /// <summary>
@@ -60,10 +98,11 @@ public sealed class QuestionBankViewModel : ViewModelBase
 
     private bool _isVisible;
     private bool _isStale = true;
-    private string _categoryFilter = AllCategories;
+    private string _tagFilter = AllTags;
+    private BankDifficulty _difficultyFilter = BankDifficulty.Unspecified;
     private SectionTargetViewModel? _targetSection;
 
-    private const string AllCategories = "All categories";
+    private const string AllTags = "All tags";
 
     public QuestionBankViewModel(
         IQuestionBankService bank,
@@ -75,7 +114,12 @@ public sealed class QuestionBankViewModel : ViewModelBase
         _undo = undo ?? throw new ArgumentNullException(nameof(undo));
 
         Entries = new ObservableCollection<BankEntryRowViewModel>();
-        CategoryFilters = new ObservableCollection<string> { AllCategories };
+        TagFilters = new ObservableCollection<string> { AllTags };
+        DifficultyFilters = new ObservableCollection<BankDifficulty>
+        {
+            BankDifficulty.Unspecified, BankDifficulty.Easy,
+            BankDifficulty.Medium, BankDifficulty.Hard,
+        };
         TargetSections = new ObservableCollection<SectionTargetViewModel>();
 
         _bank.BankChanged += (_, _) => MarkStale();
@@ -83,7 +127,10 @@ public sealed class QuestionBankViewModel : ViewModelBase
     }
 
     public ObservableCollection<BankEntryRowViewModel> Entries { get; }
-    public ObservableCollection<string> CategoryFilters { get; }
+    public ObservableCollection<string> TagFilters { get; }
+
+    /// <summary>Difficulty filter choices; Unspecified reads as "Any difficulty".</summary>
+    public ObservableCollection<BankDifficulty> DifficultyFilters { get; }
     public ObservableCollection<SectionTargetViewModel> TargetSections { get; }
 
     public bool IsEmpty => Entries.Count == 0;
@@ -94,16 +141,29 @@ public sealed class QuestionBankViewModel : ViewModelBase
     public string EmptyMessage =>
         _bank.All().Count == 0
             ? "No saved questions yet. In the Quiz Builder, use \"Save to bank\" on a question to add it here."
-            : "No questions match this category.";
+            : "No questions match these filters.";
 
-    public string CategoryFilter
+    public string TagFilter
     {
-        get => _categoryFilter;
+        get => _tagFilter;
         set
         {
-            if (_categoryFilter == value) return;
+            if (_tagFilter == value) return;
 
-            _categoryFilter = value;
+            _tagFilter = value;
+            OnPropertyChanged();
+            RebuildEntries();
+        }
+    }
+
+    public BankDifficulty DifficultyFilter
+    {
+        get => _difficultyFilter;
+        set
+        {
+            if (_difficultyFilter == value) return;
+
+            _difficultyFilter = value;
             OnPropertyChanged();
             RebuildEntries();
         }
@@ -140,23 +200,23 @@ public sealed class QuestionBankViewModel : ViewModelBase
     {
         _isStale = false;
 
-        RebuildCategoryFilters();
+        RebuildTagFilters();
         RebuildTargetSections();
         RebuildEntries();
     }
 
-    private void RebuildCategoryFilters()
+    private void RebuildTagFilters()
     {
-        var selected = _categoryFilter;
+        var selected = _tagFilter;
 
-        CategoryFilters.Clear();
-        CategoryFilters.Add(AllCategories);
-        foreach (var category in _bank.Categories())
-            CategoryFilters.Add(category);
+        TagFilters.Clear();
+        TagFilters.Add(AllTags);
+        foreach (var tag in _bank.Tags())
+            TagFilters.Add(tag);
 
         // Keep the current selection if it still exists, else fall back to All.
-        _categoryFilter = CategoryFilters.Contains(selected) ? selected : AllCategories;
-        OnPropertyChanged(nameof(CategoryFilter));
+        _tagFilter = TagFilters.Contains(selected) ? selected : AllTags;
+        OnPropertyChanged(nameof(TagFilter));
     }
 
     private void RebuildTargetSections()
@@ -178,13 +238,14 @@ public sealed class QuestionBankViewModel : ViewModelBase
     {
         Entries.Clear();
 
-        var entries = _bank.All().AsEnumerable();
+        var tagFilter = _tagFilter == AllTags ? null : _tagFilter;
 
-        if (_categoryFilter != AllCategories)
-            entries = entries.Where(e => string.Equals(e.Category, _categoryFilter, StringComparison.OrdinalIgnoreCase));
+        var entries = _bank.All()
+            .Where(e => BankTagging.MatchesFilter(e.Tags, e.Difficulty, tagFilter, _difficultyFilter));
 
         foreach (var entry in entries)
-            Entries.Add(new BankEntryRowViewModel(entry, _bank.SetCategory, RemoveEntry, AddEntryToQuiz));
+            Entries.Add(new BankEntryRowViewModel(
+                entry, _bank.SetTags, _bank.SetDifficulty, RemoveEntry, AddEntryToQuiz));
 
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(EmptyMessage));

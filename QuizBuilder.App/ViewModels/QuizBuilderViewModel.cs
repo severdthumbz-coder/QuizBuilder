@@ -488,10 +488,10 @@ public sealed class QuizBuilderViewModel : ViewModelBase
     {
         if (SelectedQuestion is null) return;
 
-        // The bank stores its own clone (image-free), so this is a copy-out: the
-        // question stays in the quiz and an independent copy joins the bank. No
-        // category here -- the author sets one later on the Question Bank tab.
-        _bank.Add(SelectedQuestion.Editor.Model, category: null);
+        // The bank stores its own clone, so this is a copy-out: the question
+        // stays in the quiz and an independent copy joins the bank. No tags or
+        // difficulty here -- the author sets those later on the Question Bank tab.
+        _bank.Add(SelectedQuestion.Editor.Model);
 
         StatusMessage = "Saved to question bank.";
     }

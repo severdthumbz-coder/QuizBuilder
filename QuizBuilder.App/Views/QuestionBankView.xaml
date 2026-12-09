@@ -6,6 +6,7 @@
     <UserControl.Resources>
         <conv:BoolToVisibilityConverter x:Key="BoolVis" />
         <conv:BoolToVisibilityConverter x:Key="BoolVisInv" Invert="True" />
+        <conv:BankDifficultyLabelConverter x:Key="BankDifficultyLabel" />
     </UserControl.Resources>
 
     <Grid Margin="24">
@@ -30,10 +31,12 @@
                        Margin="0,4,0,0" />
         </StackPanel>
 
-        <!-- Controls: category filter + target section -->
+        <!-- Controls: tag + difficulty filters, and target section -->
         <Grid Grid.Row="1" Margin="0,0,0,14"
               Visibility="{Binding IsEmpty, Converter={StaticResource BoolVisInv}}">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -42,25 +45,43 @@
             </Grid.ColumnDefinitions>
 
             <TextBlock Grid.Column="0"
-                       Text="Show"
+                       Text="Tag"
                        VerticalAlignment="Center"
                        Margin="0,0,8,0"
                        FontFamily="{DynamicResource Font.Family}"
                        FontSize="{DynamicResource Font.Size.Body}"
                        Foreground="{DynamicResource Brush.TextSecondary}" />
             <ComboBox Grid.Column="1"
-                      Width="180"
-                      ItemsSource="{Binding CategoryFilters}"
-                      SelectedItem="{Binding CategoryFilter}" />
+                      Width="160"
+                      ItemsSource="{Binding TagFilters}"
+                      SelectedItem="{Binding TagFilter}" />
 
-            <TextBlock Grid.Column="3"
+            <TextBlock Grid.Column="2"
+                       Text="Difficulty"
+                       VerticalAlignment="Center"
+                       Margin="16,0,8,0"
+                       FontFamily="{DynamicResource Font.Family}"
+                       FontSize="{DynamicResource Font.Size.Body}"
+                       Foreground="{DynamicResource Brush.TextSecondary}" />
+            <ComboBox Grid.Column="3"
+                      Width="130"
+                      ItemsSource="{Binding DifficultyFilters}"
+                      SelectedItem="{Binding DifficultyFilter}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Converter={StaticResource BankDifficultyLabel}}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+
+            <TextBlock Grid.Column="5"
                        Text="Add to section"
                        VerticalAlignment="Center"
                        Margin="0,0,8,0"
                        FontFamily="{DynamicResource Font.Family}"
                        FontSize="{DynamicResource Font.Size.Body}"
                        Foreground="{DynamicResource Brush.TextSecondary}" />
-            <ComboBox Grid.Column="4"
+            <ComboBox Grid.Column="6"
                       Width="200"
                       ItemsSource="{Binding TargetSections}"
                       SelectedItem="{Binding TargetSection}"
@@ -99,6 +120,7 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
 
                                 <Border Grid.Column="0"
@@ -122,13 +144,27 @@
                                            Foreground="{DynamicResource Brush.TextPrimary}" />
 
                                 <TextBox Grid.Column="2"
-                                         Width="130"
-                                         Margin="10,0"
+                                         Width="140"
+                                         Margin="10,0,6,0"
                                          VerticalAlignment="Center"
-                                         Text="{Binding Category, UpdateSourceTrigger=LostFocus}"
-                                         ToolTip="Category (optional) — used for filtering" />
+                                         Text="{Binding TagsText, UpdateSourceTrigger=LostFocus}"
+                                         ToolTip="Tags (optional), comma-separated — used for filtering" />
 
-                                <Button Grid.Column="3"
+                                <ComboBox Grid.Column="3"
+                                          Width="110"
+                                          Margin="0,0,10,0"
+                                          VerticalAlignment="Center"
+                                          ItemsSource="{Binding DifficultyChoices}"
+                                          SelectedItem="{Binding Difficulty}"
+                                          ToolTip="Difficulty (optional)">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Converter={StaticResource BankDifficultyLabel}}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+
+                                <Button Grid.Column="4"
                                         Content="Add to quiz"
                                         Command="{Binding AddToQuizCommand}"
                                         Margin="0,0,8,0"
@@ -140,7 +176,7 @@
                                         Foreground="{DynamicResource Brush.OnPrimary}"
                                         BorderThickness="0" />
 
-                                <Button Grid.Column="4"
+                                <Button Grid.Column="5"
                                         Content="Delete"
                                         Command="{Binding RemoveCommand}"
                                         Padding="12,6"

@@ -841,6 +841,48 @@ def check_shared_sitting_navigation():
         ok("both take surfaces route resume/nav through SittingNavigation")
 
 
+def check_bank_tagging():
+    """
+    [19] Question-bank tags/difficulty go through Core's BankTagging, and the
+    legacy Category is migrated (never read for filtering).
+
+    The bank gained multi-tags + difficulty in b78, replacing the single
+    free-text Category. The migration and filter rules live once in
+    QuizBuilder.Core/Services/BankTagging.cs (proven in bank_tags_port.py,
+    tested in BankTaggingTests). Guard that the helper exists, the service
+    uses it, and nothing still filters on the retired Category field.
+    """
+    print("\n[19] Question-bank tagging via Core BankTagging")
+
+    helper = os.path.join(ROOT, "QuizBuilder.Core/Services/BankTagging.cs")
+    if not os.path.exists(helper):
+        fail("QuizBuilder.Core/Services/BankTagging.cs is missing")
+        return
+
+    helper_src = open(helper, encoding="utf-8").read()
+    for name in ("NormaliseTags", "Migrate", "MatchesFilter", "DistinctTags"):
+        if name not in helper_src:
+            fail(f"BankTagging.cs is missing {name}")
+
+    svc = os.path.join(ROOT, "QuizBuilder.Core/Services/QuestionBankService.cs")
+    if os.path.exists(svc):
+        svc_src = open(svc, encoding="utf-8").read()
+        if "BankTagging" not in svc_src:
+            fail("QuestionBankService does not route through BankTagging")
+        if "BankTagging.Migrate" not in svc_src:
+            fail("QuestionBankService.Load does not migrate legacy Category via BankTagging.Migrate")
+
+    # The bank VM must not filter on the retired Category field.
+    vm = os.path.join(ROOT, "QuizBuilder.App/ViewModels/QuestionBankViewModel.cs")
+    if os.path.exists(vm):
+        vm_src = open(vm, encoding="utf-8").read()
+        if ".Category" in vm_src or ".Categories()" in vm_src or ".SetCategory(" in vm_src:
+            fail("QuestionBankViewModel still references the retired Category API")
+
+    if not failures:
+        ok("bank tags/difficulty routed through BankTagging; Category migrated")
+
+
 def main():
     print("=" * 60)
     print("  Quiz Builder pre-build validation")
@@ -864,6 +906,7 @@ def main():
     check_maui_xaml_namespace()
     check_self_notify()
     check_shared_sitting_navigation()
+    check_bank_tagging()
 
     print("\n" + "=" * 60)
     if failures:
