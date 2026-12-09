@@ -306,7 +306,13 @@
                      right per-type widget; a plain ContentView can't take a
                      DataTemplateSelector, so this is the idiomatic single-item
                      templated host. -->
+                <!-- IsEnabled=CanEdit greys the whole answer widget once the
+                     question has been checked in study mode, so the verdict and
+                     explanation shown can't be contradicted by a late change.
+                     The presenters also hard-guard every mutation; this is the
+                     visible half of that lock. -->
                 <VerticalStackLayout
+                    IsEnabled="{Binding CanEdit}"
                     BindableLayout.ItemsSource="{Binding SelfList}"
                     BindableLayout.ItemTemplateSelector="{StaticResource QuestionSelector}" />
 

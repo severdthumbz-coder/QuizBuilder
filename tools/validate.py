@@ -1007,6 +1007,42 @@ def check_atomic_store_writes():
         ok("all JSON stores persist through AtomicFile")
 
 
+def check_study_mode_answer_lock():
+    """
+    [23] In study mode, an answer is locked once checked (both apps).
+
+    After "Check answer" shows Correct/Not-quite, the answer must not change, or
+    the verdict (and the final grade, which re-reads the answer) would
+    contradict what's on screen. Both take surfaces expose CanEdit (=!checked)
+    and the input controls bind IsEnabled to it. Guard that the gate exists so a
+    later edit can't quietly reintroduce the drift.
+    """
+    print("\n[23] Study-mode answer lock after Check (desktop + player)")
+
+    desktop = os.path.join(ROOT, "QuizBuilder.App/ViewModels/TakeQuizViewModel.cs")
+    player = os.path.join(ROOT, "QuizBuilder.Player/ViewModels/QuestionPresenters.cs")
+
+    for rel, path in (("TakeQuizViewModel", desktop), ("QuestionPresenters", player)):
+        if not os.path.exists(path):
+            fail(f"{rel} is missing")
+            continue
+        src = open(path, encoding="utf-8").read()
+        if "CanEdit" not in src:
+            fail(f"{rel} has no CanEdit gate (study-mode answers wouldn't lock after Check)")
+        if "!CanEdit" not in src and "!_parent.CanEdit" not in src and "!_canEdit()" not in src:
+            fail(f"{rel} never guards a mutation on CanEdit (lock not enforced)")
+
+    # The views should disable the answer widgets too (visible half of the lock).
+    for rel in ("QuizBuilder.App/Views/TakeQuizWindow.xaml",
+                "QuizBuilder.Player/Views/TakePage.xaml"):
+        path = os.path.join(ROOT, rel)
+        if os.path.exists(path) and "CanEdit" not in open(path, encoding="utf-8").read():
+            fail(f"{rel} does not bind IsEnabled to CanEdit")
+
+    if not failures:
+        ok("both apps lock the answer after Check in study mode")
+
+
 def main():
     print("=" * 60)
     print("  Quiz Builder pre-build validation")
@@ -1034,6 +1070,7 @@ def main():
     check_bank_images()
     check_answer_key_export()
     check_atomic_store_writes()
+    check_study_mode_answer_lock()
 
     print("\n" + "=" * 60)
     if failures:

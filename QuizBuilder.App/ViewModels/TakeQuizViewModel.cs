@@ -99,8 +99,17 @@ public sealed class TakeQuestionViewModel : ViewModelBase
     public bool IsChecked
     {
         get => _checked;
-        private set { if (_checked != value) { _checked = value; OnPropertyChanged(); OnPropertyChanged(nameof(ShowExplanation)); OnPropertyChanged(nameof(ShowVerdict)); } }
+        private set { if (_checked != value) { _checked = value; OnPropertyChanged(); OnPropertyChanged(nameof(ShowExplanation)); OnPropertyChanged(nameof(ShowVerdict)); OnPropertyChanged(nameof(CanEdit)); } }
     }
+
+    /// <summary>
+    /// Whether this answer may still change. Once checked in study mode the
+    /// answer is locked, so the verdict/explanation on screen can't be
+    /// contradicted by a later edit (the final grade re-reads the same answer).
+    /// Views bind input controls' IsEnabled to this; the setters also hard-guard.
+    /// With no instant grader nothing is ever checked, so this stays true.
+    /// </summary>
+    public bool CanEdit => !_checked;
 
     /// <summary>Whether this question's checked verdict is available to show.</summary>
     public bool ShowVerdict => IsChecked && _checkedCorrect is not null;
@@ -190,6 +199,8 @@ public sealed class TakeQuestionViewModel : ViewModelBase
         get => IsEssay ? Answer.EssayAnswer : Answer.TextAnswer;
         set
         {
+            if (!CanEdit) return;   // locked after Check in study mode
+
             if (IsEssay) Answer.EssayAnswer = value;
             else Answer.TextAnswer = value;
 
@@ -203,6 +214,8 @@ public sealed class TakeQuestionViewModel : ViewModelBase
         get => Answer.BoolAnswer;
         set
         {
+            if (!CanEdit) return;   // locked after Check in study mode
+
             Answer.BoolAnswer = value;
             OnPropertyChanged();
             AnswerChanged?.Invoke(this, EventArgs.Empty);
@@ -295,6 +308,7 @@ public sealed class TakeQuestionViewModel : ViewModelBase
     /// </summary>
     internal void MoveSequenceItem(int from, int to)
     {
+        if (!CanEdit) return;   // locked after Check in study mode
         if (from < 0 || from >= SequenceItems.Count) return;
         to = Math.Clamp(to, 0, SequenceItems.Count - 1);
         if (from == to) return;
@@ -390,6 +404,7 @@ public sealed class TakeChoiceViewModel : ViewModelBase
         set
         {
             if (_isSelected == value) return;
+            if (!_parent.CanEdit) return;   // locked after Check in study mode
 
             _isSelected = value;
             OnPropertyChanged();
@@ -437,6 +452,7 @@ public sealed class TakeBlankViewModel : ViewModelBase
         set
         {
             if (_text == value) return;
+            if (!_parent.CanEdit) return;   // locked after Check in study mode
 
             _text = value;
             _parent.Answer.BlankAnswers[Index] = value;
@@ -477,6 +493,7 @@ public sealed class TakePairViewModel : ViewModelBase
         set
         {
             if (_selected == value) return;
+            if (!_parent.CanEdit) return;   // locked after Check in study mode
 
             _selected = value;
 

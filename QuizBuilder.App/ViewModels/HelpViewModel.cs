@@ -122,6 +122,10 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 83, "2026-12-09", new[]
+        {
+            "Study mode fix: once you press \"Check answer\" on a question, that answer is now locked in — the controls grey out — so the Correct / Not-quite verdict and explanation you're shown always match what gets scored. Previously you could change the answer after checking, and the shown verdict could disagree with the final grade. Applies on both the desktop and mobile apps.",
+        }),
         new VersionEntry("0.26.0", 82, "2026-12-09", new[]
         {
             "Reliability: your saved data — the question bank, attempt history, paused quizzes, study progress and streaks, and (on the mobile app) your quiz library — is now written crash-safely. If the app or device is interrupted mid-save, the previous good copy is kept and restored automatically instead of the file being lost. This closes a risk where an ill-timed crash could have emptied one of these files.",

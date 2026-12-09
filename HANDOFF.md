@@ -1,9 +1,42 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 82 (stage `quizbuilder-android-parity`)
-**Deliverable:** `QuizBuilder v0.26.0.82.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b82 is the top review blocker: migrates the remaining JSON stores (desktop + player) to
-crash-safe atomic writes. First fix from the full code review. b81 is CI-GREEN, confirmed by J.**
+**Last shipped:** v0.26.0 build 83 (stage `quizbuilder-android-parity`)
+**Deliverable:** `QuizBuilder v0.26.0.83.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b83 = review fix #3: lock a study-mode answer once checked, BOTH apps. b82 (atomic writes)
+is CI-GREEN, confirmed by J.**
+
+---
+
+## b83 — study-mode answer lock after Check (review fix #3)
+
+**Finding:** in immediate-feedback mode, after "Check answer" showed Correct/Not-quite, nothing stopped
+the taker changing the answer. The verdict + explanation on screen then described the OLD answer while
+the stored answer (and the final grade, which re-reads it) was different. The review called this out for
+the player; on audit the DESKTOP had the identical gap (`TakeQuestionViewModel`), so both were fixed.
+
+**Fix — a `CanEdit` gate (= not-yet-checked) on both take VMs:**
+- Player (`QuestionPresenters.cs`): base `QuestionPresenter.CanEdit => !IsChecked`, notified off
+  `IsChecked`. Every one of the nine input mutations hard-guards `if (!CanEdit) return;` — the
+  presenter methods (Select/Toggle/ChooseTrue/ChooseFalse/Move) and the `OnXChanged` of the text/picker
+  presenters (short answer, numeric, essay, dropdown). The two child VMs that held only the answer
+  (`BlankField`, `MatchRow`) got a `Func<bool> canEdit` ctor param (= `() => CanEdit`) and guard in their
+  OnChanged. TakePage.xaml binds the answer host's `IsEnabled` to `CanEdit` (visible half).
+- Desktop (`TakeQuizViewModel.cs`): `TakeQuestionViewModel.CanEdit => !_checked`, notified off IsChecked.
+  Guarded setters: TextAnswer, BoolAnswer, `TakeChoiceViewModel.IsSelected`, blank `Text`, match
+  `Selected`, and `MoveSequenceItem`. TakeQuizWindow.xaml wraps the per-type answer `ContentControl` with
+  `IsEnabled={Binding CanEdit}`; Check/verdict/explanation stay interactive.
+
+**Not unit-testable here** (both are App/MAUI VMs; Tests references Core only) — guards are simple
+early-returns, proof is CI compile + inspection, and `QuizGrader.GradeOne` (the grader they use) is
+already Core-tested. New validate check **[23]** asserts both apps expose `CanEdit`, guard a mutation on
+it, and bind IsEnabled to it — so a refactor can't silently drop the lock. ALL 23 PASS.
+
+**Review status:** #1 atomic writes (b82) ✓ · #3 answer lock (b83) ✓. Next cluster: #7 virtualize desktop
+take/preview (MUST ship with a resume-scroll change — ContainerFromIndex returns null under
+virtualization) + #6 thumbnail cache + #8 cached All() sort. #5 (sidecar extension from bytes) can ride a
+bank build. #2 (token) was folded into #1.
+
+---
 
 ---
 

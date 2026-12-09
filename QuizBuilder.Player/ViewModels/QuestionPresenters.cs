@@ -52,6 +52,7 @@ public abstract partial class QuestionPresenter : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowExplanation))]
     [NotifyPropertyChangedFor(nameof(ShowVerdict))]
+    [NotifyPropertyChangedFor(nameof(CanEdit))]
     [NotifyCanExecuteChangedFor(nameof(CheckCommand))]
     private bool _isChecked;
 
@@ -59,6 +60,19 @@ public abstract partial class QuestionPresenter : ObservableObject
 
     /// <summary>True when instant feedback is available for this question.</summary>
     public bool CanCheck => InstantGrader is not null;
+
+    /// <summary>
+    /// Whether the taker may still change this answer. Once a question has been
+    /// checked in study mode, its answer is locked: the verdict and explanation
+    /// on screen describe the answer AS CHECKED, so letting it change afterwards
+    /// would make the shown "Correct / Not quite" contradict the stored answer
+    /// (and the final grade, which re-reads that answer). Views bind input
+    /// controls' IsEnabled to this; the presenters also hard-guard every
+    /// mutation so a stray binding can't slip a change through. Only meaningful
+    /// when a grader is attached — with no instant feedback nothing is ever
+    /// checked, so CanEdit stays true for the whole sitting.
+    /// </summary>
+    public bool CanEdit => !IsChecked;
 
     public bool ShowVerdict => IsChecked && _checkedCorrect is not null;
     public string VerdictText => _checkedCorrect == true ? "Correct" : "Not quite";
@@ -132,6 +146,7 @@ public sealed partial class SingleChoicePresenter : QuestionPresenter
 
     internal void Select(int index)
     {
+        if (!CanEdit) return;   // locked after Check in study mode
         foreach (var o in Options) o.IsSelected = o.Index == index;
         Answer.ChoiceIndex = index;
     }
@@ -184,6 +199,7 @@ public sealed partial class MultiChoicePresenter : QuestionPresenter
 
     internal void Toggle(int index)
     {
+        if (!CanEdit) return;   // locked after Check in study mode
         var opt = Options[index];
         opt.IsSelected = !opt.IsSelected;
 
@@ -209,6 +225,7 @@ public sealed partial class TrueFalsePresenter : QuestionPresenter
     [RelayCommand]
     private void ChooseTrue()
     {
+        if (!CanEdit) return;   // locked after Check in study mode
         IsTrueSelected = true; IsFalseSelected = false;
         Answer.BoolAnswer = true;
     }
@@ -216,6 +233,7 @@ public sealed partial class TrueFalsePresenter : QuestionPresenter
     [RelayCommand]
     private void ChooseFalse()
     {
+        if (!CanEdit) return;   // locked after Check in study mode
         IsTrueSelected = false; IsFalseSelected = true;
         Answer.BoolAnswer = false;
     }
@@ -233,7 +251,11 @@ public sealed partial class ShortAnswerPresenter : QuestionPresenter
 
     [ObservableProperty] private string _text;
 
-    partial void OnTextChanged(string value) => Answer.TextAnswer = value;
+    partial void OnTextChanged(string value)
+    {
+        if (!CanEdit) return;   // locked after Check in study mode
+        Answer.TextAnswer = value;
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -259,7 +281,11 @@ public sealed partial class NumericPresenter : QuestionPresenter
     // same as short-answer, so grading is exactly the desktop path.
     [ObservableProperty] private string _text;
 
-    partial void OnTextChanged(string value) => Answer.TextAnswer = value;
+    partial void OnTextChanged(string value)
+    {
+        if (!CanEdit) return;   // locked after Check in study mode
+        Answer.TextAnswer = value;
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -286,7 +312,10 @@ public sealed partial class DropdownPresenter : QuestionPresenter
     [ObservableProperty] private int _selectedIndex = -1;
 
     partial void OnSelectedIndexChanged(int value)
-        => Answer.ChoiceIndex = value >= 0 ? value : null;
+    {
+        if (!CanEdit) return;   // locked after Check in study mode
+        Answer.ChoiceIndex = value >= 0 ? value : null;
+    }
 }
 public sealed partial class FillBlankPresenter : QuestionPresenter
 {
@@ -299,7 +328,7 @@ public sealed partial class FillBlankPresenter : QuestionPresenter
         for (var i = 0; i < ordered.Count; i++)
         {
             var existing = a.BlankAnswers.TryGetValue(i, out var v) ? v : string.Empty;
-            Blanks.Add(new BlankField(i, ordered[i].Ordinal, existing, a));
+            Blanks.Add(new BlankField(i, ordered[i].Ordinal, existing, a, () => CanEdit));
         }
     }
 
@@ -309,10 +338,11 @@ public sealed partial class FillBlankPresenter : QuestionPresenter
 public sealed partial class BlankField : ObservableObject
 {
     private readonly QuestionAnswer _answer;
+    private readonly Func<bool> _canEdit;
 
-    public BlankField(int index, int ordinal, string initial, QuestionAnswer answer)
+    public BlankField(int index, int ordinal, string initial, QuestionAnswer answer, Func<bool> canEdit)
     {
-        Index = index; Ordinal = ordinal; _text = initial; _answer = answer;
+        Index = index; Ordinal = ordinal; _text = initial; _answer = answer; _canEdit = canEdit;
         if (!string.IsNullOrEmpty(initial)) _answer.BlankAnswers[index] = initial;
     }
 
@@ -322,7 +352,11 @@ public sealed partial class BlankField : ObservableObject
 
     [ObservableProperty] private string _text;
 
-    partial void OnTextChanged(string value) => _answer.BlankAnswers[Index] = value;
+    partial void OnTextChanged(string value)
+    {
+        if (!_canEdit()) return;   // locked after Check in study mode
+        _answer.BlankAnswers[Index] = value;
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -344,7 +378,7 @@ public sealed partial class MatchingPresenter : QuestionPresenter
         for (var i = 0; i < q.Pairs.Count; i++)
         {
             var chosen = a.MatchAnswers.TryGetValue(i, out var v) ? v : null;
-            Rows.Add(new MatchRow(i, q.Pairs[i].Left, options, chosen, a));
+            Rows.Add(new MatchRow(i, q.Pairs[i].Left, options, chosen, a, () => CanEdit));
         }
     }
 
@@ -355,10 +389,12 @@ public sealed partial class MatchingPresenter : QuestionPresenter
 public sealed partial class MatchRow : ObservableObject
 {
     private readonly QuestionAnswer _answer;
+    private readonly Func<bool> _canEdit;
 
-    public MatchRow(int index, string left, IReadOnlyList<string> options, string? chosen, QuestionAnswer answer)
+    public MatchRow(int index, string left, IReadOnlyList<string> options, string? chosen,
+                    QuestionAnswer answer, Func<bool> canEdit)
     {
-        Index = index; Left = left; _answer = answer;
+        Index = index; Left = left; _answer = answer; _canEdit = canEdit;
         Options = new ObservableCollection<string>(options);
         _selected = chosen;
         if (!string.IsNullOrEmpty(chosen)) _answer.MatchAnswers[index] = chosen!;
@@ -372,6 +408,7 @@ public sealed partial class MatchRow : ObservableObject
 
     partial void OnSelectedChanged(string? value)
     {
+        if (!_canEdit()) return;   // locked after Check in study mode
         if (string.IsNullOrEmpty(value)) _answer.MatchAnswers.Remove(Index);
         else _answer.MatchAnswers[Index] = value;
     }
@@ -402,6 +439,7 @@ public sealed partial class SequencePresenter : QuestionPresenter
     /// <summary>Moves an item up or down and rewrites the answer's index order.</summary>
     internal void Move(SequenceItem item, int delta)
     {
+        if (!CanEdit) return;   // locked after Check in study mode
         var from = Items.IndexOf(item);
         if (from < 0) return;
         var to = from + delta;
@@ -462,7 +500,11 @@ public sealed partial class EssayPresenter : QuestionPresenter
 
     [ObservableProperty] private string _text;
 
-    partial void OnTextChanged(string value) => Answer.EssayAnswer = value;
+    partial void OnTextChanged(string value)
+    {
+        if (!CanEdit) return;   // locked after Check in study mode
+        Answer.EssayAnswer = value;
+    }
 }
 
 // ---------------------------------------------------------------------------
