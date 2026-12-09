@@ -929,6 +929,41 @@ def check_bank_images():
         ok("bank images sidecar + GC wired; pull bridges to the package")
 
 
+def check_answer_key_export():
+    """
+    [21] The standalone answer-key export is wired end to end.
+
+    b80 adds an "Answer key" output to Publish: a compact instructor sheet
+    rendered by the shared HtmlExporter (AnswerKeyOnly mode) so its numbering
+    and wording match the quiz. Guard the option, the exporter branch, the VM
+    method, and the view button+handler so a refactor can't orphan one end.
+    """
+    print("\n[21] Answer-key export wired (option → exporter → VM → view)")
+
+    opts = os.path.join(ROOT, "QuizBuilder.Core/Interfaces/IHtmlExporter.cs")
+    if os.path.exists(opts) and "AnswerKeyOnly" not in open(opts, encoding="utf-8").read():
+        fail("HtmlExportOptions is missing AnswerKeyOnly")
+
+    exp = os.path.join(ROOT, "QuizBuilder.Core/Services/HtmlExporter.cs")
+    if os.path.exists(exp) and "AnswerKeyOnly" not in open(exp, encoding="utf-8").read():
+        fail("HtmlExporter does not branch on AnswerKeyOnly")
+
+    vm = os.path.join(ROOT, "QuizBuilder.App/ViewModels/PublishViewModel.cs")
+    if os.path.exists(vm) and "ExportAnswerKeyAsync" not in open(vm, encoding="utf-8").read():
+        fail("PublishViewModel is missing ExportAnswerKeyAsync")
+
+    view = os.path.join(ROOT, "QuizBuilder.App/Views/PublishView.xaml.cs")
+    if os.path.exists(view) and "ExportAnswerKeyAsync" not in open(view, encoding="utf-8").read():
+        fail("PublishView code-behind does not call ExportAnswerKeyAsync")
+
+    xaml = os.path.join(ROOT, "QuizBuilder.App/Views/PublishView.xaml")
+    if os.path.exists(xaml) and "OnExportAnswerKeyClick" not in open(xaml, encoding="utf-8").read():
+        fail("PublishView.xaml has no Answer key button wired to OnExportAnswerKeyClick")
+
+    if not failures:
+        ok("answer-key export wired from option through to the Publish button")
+
+
 def main():
     print("=" * 60)
     print("  Quiz Builder pre-build validation")
@@ -954,6 +989,7 @@ def main():
     check_shared_sitting_navigation()
     check_bank_tagging()
     check_bank_images()
+    check_answer_key_export()
 
     print("\n" + "=" * 60)
     if failures:

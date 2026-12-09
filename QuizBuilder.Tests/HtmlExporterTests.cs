@@ -398,4 +398,72 @@ public class HtmlExporterTests
         Assert.Contains("Nothing yet", html);
         Assert.Contains("</html>", html);
     }
+
+    // --- Answer key (b80) ---------------------------------------------------
+
+    private static QuizDocument McDoc(string prompt, string correct, string distractor,
+                                      string? explanation = null)
+    {
+        var doc = new QuizDocument { Title = "Key test" };
+        var section = new Section { Title = "A" };
+        var q = new MultipleChoiceSingleQuestion { Prompt = prompt, Points = 1, Explanation = explanation };
+        q.Choices.Add(new Choice { Text = correct, IsCorrect = true });
+        q.Choices.Add(new Choice { Text = distractor });
+        section.Questions.Add(q);
+        doc.Sections.Add(section);
+        return doc;
+    }
+
+    private static string RenderKey(QuizDocument doc) =>
+        new HtmlExporter().Render(
+            Compile(doc),
+            BuiltInThemes.ById(BuiltInThemes.AcademicId),
+            new HtmlExportOptions { AnswerKeyOnly = true, IncludeExplanationsInKey = true });
+
+    [Fact]
+    public void AnswerKeyShowsTheCorrectAnswerAndTheExplanation()
+    {
+        var html = RenderKey(McDoc("Capital of France?", "Paris", "Lyon", "Paris is the capital."));
+        var body = BodyOf(html);
+
+        Assert.Contains("Capital of France?", body);
+        Assert.Contains("Paris", body);
+        Assert.Contains("Paris is the capital.", body);
+        Assert.Contains("Answer key", body); // header label
+    }
+
+    [Fact]
+    public void AnswerKeyOmitsTheInteractiveBodyDistractors()
+    {
+        // The key is a marking sheet, not the paper: wrong options must not be
+        // listed (only the correct answer text appears).
+        var html = RenderKey(McDoc("Capital of France?", "Paris", "Lyon"));
+        var body = BodyOf(html);
+
+        Assert.Contains("Paris", body);
+        Assert.DoesNotContain("Lyon", body);
+    }
+
+    [Fact]
+    public void AnswerKeyWithoutAnExplanationSimplyOmitsIt()
+    {
+        var html = RenderKey(McDoc("2 + 2 = ?", "4", "5"));
+        var body = BodyOf(html);
+
+        Assert.Contains("4", body);
+        Assert.DoesNotContain("Explanation", body);
+    }
+
+    [Fact]
+    public void AnswerKeyCanSuppressExplanations()
+    {
+        var html = new HtmlExporter().Render(
+            Compile(McDoc("Q?", "right", "wrong", "because reasons")),
+            BuiltInThemes.ById(BuiltInThemes.AcademicId),
+            new HtmlExportOptions { AnswerKeyOnly = true, IncludeExplanationsInKey = false });
+        var body = BodyOf(html);
+
+        Assert.Contains("right", body);
+        Assert.DoesNotContain("because reasons", body);
+    }
 }

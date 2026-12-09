@@ -48,6 +48,22 @@ public partial class PublishView : UserControl
         await _viewModel.ExportHtmlAsync(dialog.FileName);
     }
 
+    private async void OnExportAnswerKeyClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Filter = "Web page (*.html)|*.html|All files (*.*)|*.*",
+            DefaultExt = ".html",
+            AddExtension = true,
+            FileName = _viewModel.SuggestFileName(".html", " answer key"),
+            Title = "Export answer key",
+        };
+
+        if (dialog.ShowDialog() != true) return;
+
+        await _viewModel.ExportAnswerKeyAsync(dialog.FileName);
+    }
+
     private async void OnExportWebQuizClick(object sender, RoutedEventArgs e)
     {
         var dialog = new SaveFileDialog

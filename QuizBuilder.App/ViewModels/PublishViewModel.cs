@@ -194,6 +194,42 @@ public sealed class PublishViewModel : ViewModelBase
     }
 
     /// <summary>
+    /// Exports a standalone answer key: a compact instructor sheet with each
+    /// question's prompt, correct answer and explanation — no option lists or
+    /// answer lines. Same self-contained HTML as the quiz export (open and use
+    /// the browser's "Save as PDF" to print), rendered through the shared
+    /// HtmlExporter so the key's numbering and wording always match the quiz.
+    /// </summary>
+    public async Task<bool> ExportAnswerKeyAsync(string path)
+    {
+        try
+        {
+            var compiled = _compiler.Compile(_document.Current, _settings.Current.Quiz, seed: 0);
+
+            var html = _html.Render(compiled, _theme.Current, new HtmlExportOptions
+            {
+                AnswerKeyOnly = true,
+                IncludeExplanationsInKey = true,
+                IncludePrintButton = _includePrintButton,
+                // Question images add value on a key; resolve them to data URIs
+                // so the single file stays self-contained.
+                ImageDataUriResolver = _package.GetImageDataUri,
+            });
+
+            await File.WriteAllTextAsync(path, html);
+
+            LastExportPath = path;
+            StatusMessage = $"Exported answer key to {Path.GetFileName(path)}.";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Could not export the answer key: {ex.Message}";
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Exports a self-grading HTML file: the quiz plus a browser grader that
     /// mirrors the in-app one.
     ///

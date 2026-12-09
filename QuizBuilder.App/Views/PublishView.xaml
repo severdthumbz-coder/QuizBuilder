@@ -115,6 +115,32 @@
                 </StackPanel>
             </Border>
 
+            <!-- Answer key -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Answer key" Style="{StaticResource Heading}" />
+                    <TextBlock Text="A compact instructor sheet: every question with its correct answer and explanation, and nothing else — no option lists or answer lines. Self-contained HTML; open it and use your browser's &quot;Save as PDF&quot; to print, the same as the web page."
+                               Style="{StaticResource Hint}" />
+                    <TextBlock Text="The question numbering and wording match the quiz exactly, so you can mark a sitting against it."
+                               Style="{StaticResource Hint}"
+                               Margin="0,4,0,8" />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button x:Name="ExportAnswerKeyButton"
+                                Content="Export answer key..."
+                                Click="OnExportAnswerKeyClick"
+                                IsEnabled="{Binding CanExport}"
+                                Padding="16,8"
+                                Cursor="Hand"
+                                FontFamily="{DynamicResource Font.Family}"
+                                FontSize="{DynamicResource Font.Size.Body}"
+                                Background="{DynamicResource Brush.Primary}"
+                                Foreground="{DynamicResource Brush.OnPrimary}"
+                                BorderThickness="0" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <!-- PDF -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>

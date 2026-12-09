@@ -1,10 +1,43 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 79 (stage `quizbuilder-android-parity`)
-**Deliverable:** `QuizBuilder v0.26.0.79.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b79 adds images to question-bank entries (sidecar store + GC, copied into the .qbx on pull).
-Build 2 of 3 in J's batch (b78 tags/difficulty ✓ CI-GREEN → b79 bank images → b80 answer-key export;
-audio/video deferred). b78 is CI-GREEN, confirmed by J (after a one-caller fix).**
+**Last shipped:** v0.26.0 build 80 (stage `quizbuilder-android-parity`)
+**Deliverable:** `QuizBuilder v0.26.0.80.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b80 adds a standalone "Answer key" export to Publish. COMPLETES J's 4-item batch (spell/
+grammar was already built; b78 tags/difficulty ✓; b79 bank images ✓; b80 answer key ✓). Only audio/video
+remains, deferred by J. b79 is CI-GREEN, confirmed by J.**
+
+---
+
+## b80 — standalone answer-key export (last of J's batch)
+
+**What J chose:** an author key (questions + correct answers + explanations) added to the existing
+Publish export flow — not a graded-attempt report.
+
+**Approach — a render mode, not a new exporter.** The HtmlExporter already had `ShowAnswers` (marks
+correct answers *inside* the full quiz) and a complete `AnswerText(compiled)` covering every question
+type. b80 adds `HtmlExportOptions.AnswerKeyOnly` (+ `IncludeExplanationsInKey`, default true): in that
+mode `AppendQuestion` emits number + prompt + correct answer + explanation and RETURNS — no interactive
+body (no option lists/blanks/answer lines), no hint (that's for a taker, not a marker). Header gains an
+"Answer key — correct answers and explanations" label; new `.explanation` CSS (primary-accent left
+border). Because it's the same exporter, the key's numbering/sections/wording always match the quiz.
+
+**Publish wiring:** `PublishViewModel.ExportAnswerKeyAsync(path)` renders with `AnswerKeyOnly = true` and
+sets `ImageDataUriResolver = _package.GetImageDataUri` (question images are worth keeping on a key, and
+the file stays self-contained). New "Answer key" card in PublishView.xaml + `OnExportAnswerKeyClick`
+(SaveFileDialog, suggests "<quiz> answer key.html"). Self-contained HTML → browser "Save as PDF", same
+PDF route as the rest of Publish.
+
+**Note:** the pre-existing "Include the answer key" checkbox on the Web-page card is unchanged — it still
+marks answers inside the FULL quiz export. The new card is the compact standalone key. Two different
+artifacts, intentionally both kept.
+
+Tests: 4 new HtmlExporter answer-key tests (shows answer+explanation; omits distractors; omits absent
+explanation; can suppress explanations). HtmlExportOptions change is additive — all `.Render(` callers
+use object initialisers, nothing breaks (swept App+Core). validate.py: ALL 21 PASS (new check **[21]**).
+
+WPF/Core only — ordinary risk, CI is the proof.
+
+---
 
 ---
 

@@ -211,6 +211,12 @@ public sealed partial class HtmlExporter : IHtmlExporter
               border-left: 3px solid var(--success);
             }
             .answer-label { font-size: {{Num(t.Caption)}}px; font-weight: {{t.WeightBold}}; color: var(--text-2); }
+            .explanation {
+              margin: {{Num(s.Xxs)}}px 0 0 {{Num(s.Lg)}}px;
+              padding: {{Num(s.Xs)}}px {{Num(s.Sm)}}px;
+              background: var(--sunken);
+              border-left: 3px solid var(--primary);
+            }
 
             .print-bar {
               position: sticky; top: 0; z-index: 1;
@@ -277,7 +283,9 @@ public sealed partial class HtmlExporter : IHtmlExporter
         if (passLine is not null)
             sb.AppendLine($"  <p class=\"meta\">{Escape(passLine)}</p>");
 
-        if (options.ShowAnswers)
+        if (options.AnswerKeyOnly)
+            sb.AppendLine("  <p class=\"meta\">Answer key — correct answers and explanations</p>");
+        else if (options.ShowAnswers)
             sb.AppendLine("  <p class=\"meta\">Answer key</p>");
 
         sb.AppendLine("</header>");
@@ -341,6 +349,32 @@ public sealed partial class HtmlExporter : IHtmlExporter
         var points = q.Points == 1 ? "1 point" : $"{Num(q.Points)} points";
         sb.AppendLine($"      <span class=\"points\">{Escape(points)}</span>");
         sb.AppendLine("    </div>");
+
+        // The answer-key-only variant is a marking sheet: prompt, correct answer,
+        // explanation — no option lists, blanks or answer lines, and no hint
+        // (a hint is for someone sitting the quiz, not marking it). Everything
+        // else about the page (header, numbering, sections) is shared with the
+        // full export, so the two always agree on order and wording.
+        if (options.AnswerKeyOnly)
+        {
+            AppendImage(sb, q.ImageRelativePath, options.ImageDataUriResolver);
+
+            sb.AppendLine("    <div class=\"answer\">");
+            sb.AppendLine("      <div class=\"answer-label\">Answer</div>");
+            sb.AppendLine($"      <div>{Escape(AnswerText(compiled))}</div>");
+            sb.AppendLine("    </div>");
+
+            if (options.IncludeExplanationsInKey && !string.IsNullOrWhiteSpace(q.Explanation))
+            {
+                sb.AppendLine("    <div class=\"explanation\">");
+                sb.AppendLine("      <div class=\"answer-label\">Explanation</div>");
+                sb.AppendLine($"      <div>{Escape(q.Explanation)}</div>");
+                sb.AppendLine("    </div>");
+            }
+
+            sb.AppendLine("  </div>");
+            return;
+        }
 
         AppendImage(sb, q.ImageRelativePath, options.ImageDataUriResolver);
 

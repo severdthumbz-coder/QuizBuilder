@@ -122,6 +122,11 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 80, "2026-12-09", new[]
+        {
+            "New in Publish: \"Export answer key\" produces a compact instructor sheet — every question with its correct answer and explanation, and nothing else (no option lists or answer lines). It's a self-contained web page; open it and use your browser's \"Save as PDF\" to print, the same as the quiz export.",
+            "The key's question numbering and wording match the quiz exactly, so you can mark a completed sitting straight against it.",
+        }),
         new VersionEntry("0.26.0", 79, "2026-12-09", new[]
         {
             "Question bank entries can now carry an image. On a question's row in the bank, use \"Add image\" to attach one (and \"Replace image\" / \"Remove image\" after), with a thumbnail shown inline. When you add that question to a quiz, its image comes along automatically.",
