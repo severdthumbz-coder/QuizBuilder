@@ -122,6 +122,10 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 81, "2026-12-09", new[]
+        {
+            "Guided tour updated to mention the latest additions: attaching images to questions and bank entries, organising the question bank by tag and difficulty, and the new printable answer-key export.",
+        }),
         new VersionEntry("0.26.0", 80, "2026-12-09", new[]
         {
             "New in Publish: \"Export answer key\" produces a compact instructor sheet — every question with its correct answer and explanation, and nothing else (no option lists or answer lines). It's a self-contained web page; open it and use your browser's \"Save as PDF\" to print, the same as the quiz export.",

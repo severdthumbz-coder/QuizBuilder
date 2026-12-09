@@ -1,10 +1,27 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 80 (stage `quizbuilder-android-parity`)
-**Deliverable:** `QuizBuilder v0.26.0.80.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b80 adds a standalone "Answer key" export to Publish. COMPLETES J's 4-item batch (spell/
-grammar was already built; b78 tags/difficulty ✓; b79 bank images ✓; b80 answer key ✓). Only audio/video
-remains, deferred by J. b79 is CI-GREEN, confirmed by J.**
+**Last shipped:** v0.26.0 build 81 (stage `quizbuilder-android-parity`)
+**Deliverable:** `QuizBuilder v0.26.0.81.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b81 updates the DESKTOP guided tour for b78–b80 (question/bank images, bank tags+difficulty,
+answer-key export); Android tour needed no change (all three are desktop-authoring features). b80 is
+CI-GREEN, confirmed by J. J's 4-item batch is complete; only audio/video remains (deferred).**
+
+---
+
+## b81 — guided tour caught up for b78–b80 (copy-only, desktop only)
+
+Audited both tours after the batch. **Android player tour: no change needed** — images-in-bank, bank
+tags/difficulty and answer-key export are all desktop *authoring* features that never surface in the
+player, and the player tour already covers immediate feedback + smart resume (b77). **Desktop tour:**
+folded two mentions into existing steps (no new steps):
+- "Build your quiz" — now notes a question can carry an image and "Save to bank".
+- "Reuse and share" — bank is now "tag them and set a difficulty… each can carry its own image", and
+  Publish now lists "or a printable answer key (correct answers and explanations)".
+
+No SeenKey bump on desktop (its onboarding re-show mechanism differs from the player's; a changelog entry
+covers returning users). validate.py: ALL 21 PASS. Copy-only, no logic.
+
+---
 
 ---
 

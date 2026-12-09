@@ -28,7 +28,7 @@ public static class OnboardingContent
             "A one-minute tour of the app. Press → or Enter to go forward, ← to go back, Esc to skip."),
 
         new("Build your quiz",
-            "Start here: add sections and questions — multiple choice, true/false, numeric, dropdown and more. This is where a quiz takes shape.",
+            "Start here: add sections and questions — multiple choice, true/false, numeric, dropdown and more. Each question can carry an image, and “Save to bank” keeps a copy you can reuse in other quizzes. This is where a quiz takes shape.",
             TabIndex: Tab(NavDestination.QuizBuilder)),
 
         new("Set it up and style it",
@@ -44,7 +44,7 @@ public static class OnboardingContent
             TabIndex: Tab(NavDestination.StudyCards)),
 
         new("Reuse and share",
-            "The Question Bank keeps questions you can reuse across quizzes; Publish exports to Word, Excel, HTML or an interactive web page; GitHub publishes a shareable link. You can also download a CSV/Excel template to build a quiz in a spreadsheet and import it back.",
+            "The Question Bank keeps questions you can reuse across quizzes — tag them and set a difficulty to find them fast, and each can carry its own image that travels with it into a quiz. Publish exports to Word, Excel, HTML, an interactive web page, or a printable answer key (correct answers and explanations); GitHub publishes a shareable link. You can also download a CSV/Excel template to build a quiz in a spreadsheet and import it back.",
             TabIndex: Tab(NavDestination.QuestionBank)),
 
         new("You're all set ✓",
