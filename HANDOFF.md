@@ -32,6 +32,14 @@ textbox (comma-separated) + difficulty combo + Add to quiz + Delete.
 validate.py: ALL 19 PASS. (WPF-only; can't compile here — CI is the proof, but this is desktop WPF not
 MAUI so the risk is ordinary.)
 
+**CI fix (same build):** first b78 push failed core-tests — `MobileReadPathContractTests.cs:123` still
+called the old `bank.Add(q, "General")`. I'd updated QuestionBankServiceTests and QuizBuilderViewModel
+but missed this third caller (compiler stops at the first error, so a single grep-miss = a red CI).
+Fixed to `Add(q, new[] { "General" })`. **[LESSON] When changing a Core service signature, grep ALL
+THREE projects (App, Tests, Player) for callers before packaging — not just the obvious one. Tests
+count as callers.** Considered a validate.py guard but a regex for "bare string as 2nd Add arg" gives
+false positives on `new[] { "a" }`; the discipline (grep callers) is the fix, not a brittle check.
+
 ---
 
 ---

@@ -120,7 +120,7 @@ public class MobileReadPathContractTests : System.IDisposable
         var q = new MultipleChoiceSingleQuestion { Prompt = "Q" };
         q.Choices.Add(new Choice { Text = "a", IsCorrect = true });
         q.Choices.Add(new Choice { Text = "b" });
-        bank.Add(q, "General");
+        bank.Add(q, new[] { "General" });
 
         Assert.True(
             Directory.EnumerateFiles(_sandbox, "*.json").Any(),
