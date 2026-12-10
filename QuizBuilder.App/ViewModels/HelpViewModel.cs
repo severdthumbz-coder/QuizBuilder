@@ -122,6 +122,10 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 85, "2026-12-10", new[]
+        {
+            "Bank images: the same picture attached to more than one question is now reliably stored only once, even if it was added from differently-named files (e.g. the same image saved as .png on one question and .jpg on another). The app now recognises the image by its actual content, not its filename.",
+        }),
         new VersionEntry("0.26.0", 84, "2026-12-09", new[]
         {
             "Performance for large quizzes: taking a quiz with hundreds of questions now stays fast and light — the sitting only builds the questions currently on screen instead of all of them at once. Resuming still jumps to where you left off. (The quiz description now stays pinned at the top while the questions scroll beneath it.)",

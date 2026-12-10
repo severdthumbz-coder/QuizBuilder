@@ -221,8 +221,10 @@ public class QuestionBankServiceTests : IDisposable
 
     // ---- images (b79) ----
 
+    // A valid 8-byte PNG signature + a seed byte: all seeds sniff as PNG (so the
+    // stored extension is content-derived), but different seeds hash differently.
     private static byte[] FakePng(byte seed) =>
-        new byte[] { 0x89, 0x50, 0x4E, 0x47, seed, seed, seed, 0x0D };
+        new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, seed };
 
     [Fact]
     public void SetImageStoresInSidecarAndRoundTrips()
@@ -260,6 +262,38 @@ public class QuestionBankServiceTests : IDisposable
         Assert.Equal(pa, pb); // content-addressed
         var dir = Path.Combine(_dir, "question-bank-images");
         Assert.Single(Directory.EnumerateFiles(dir));
+    }
+
+    [Fact]
+    public void SameImageUnderDifferentUploadNamesDedupesToOneFile()
+    {
+        // b85 / review #5: the stored extension comes from the BYTES, not the
+        // upload's filename, so the identical picture added once as .png and once
+        // as .jpg lands in a single sidecar file — not two.
+        var service = new QuestionBankService(_dir);
+        var a = service.Add(Mc("a"));
+        var b = service.Add(Mc("b"));
+
+        var asPng = service.SetImage(a.Id, FakePng(42), "photo.png");
+        var asJpg = service.SetImage(b.Id, FakePng(42), "photo.jpg"); // same bytes, different name
+
+        Assert.Equal(asPng, asJpg);
+        Assert.EndsWith(".png", asJpg);  // content wins: PNG bytes -> .png, despite the .jpg name
+        var dir = Path.Combine(_dir, "question-bank-images");
+        Assert.Single(Directory.EnumerateFiles(dir));
+    }
+
+    [Fact]
+    public void UnrecognisedBytesFallBackToTheFilenameExtension()
+    {
+        // When the bytes match no known image signature, the filename extension
+        // is still honoured (within SafeExtension's rules).
+        var service = new QuestionBankService(_dir);
+        var entry = service.Add(Mc());
+
+        var path = service.SetImage(entry.Id, new byte[] { 1, 2, 3, 4, 5, 6 }, "mystery.bmp");
+
+        Assert.EndsWith(".bmp", path);
     }
 
     [Fact]

@@ -112,7 +112,13 @@ public sealed class QuestionBankService : IQuestionBankService
         // chars + original extension, under the sidecar prefix. Identical bytes
         // reuse the same file, so the same picture on many entries is stored once.
         var hash = Convert.ToHexString(SHA256.HashData(imageBytes)).ToLowerInvariant();
-        var extension = SafeExtension(originalFileName);
+        // Prefer the format sniffed from the bytes over the upload's filename, so
+        // the same picture added once as .png and once as .jpg maps to ONE
+        // sidecar file (content-addressed on hash AND a content-derived extension)
+        // rather than two identical files. Fall back to the filename only when
+        // the bytes don't match a known signature. Mirrors
+        // tools/port/image_sniff_port.py.
+        var extension = SniffImageExtension(imageBytes) ?? SafeExtension(originalFileName);
         var relativePath = $"{ImageDirectoryName}/{hash[..32]}{extension}";
 
         try
@@ -223,6 +229,40 @@ public sealed class QuestionBankService : IQuestionBankService
         // Only letters/digits after the dot, lower-cased, capped — never a path.
         var cleaned = new string(ext.Skip(1).Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
         return cleaned.Length is > 0 and <= 5 ? "." + cleaned : ".png";
+    }
+
+    /// <summary>
+    /// The image format inferred from the leading bytes, or null when they match
+    /// no known signature (caller then falls back to the filename). Deciding the
+    /// stored extension from content — not the upload's name — means the same
+    /// image can't land twice under two names. Mirrors
+    /// tools/port/image_sniff_port.py; covered by BankImageSniffTests.
+    /// </summary>
+    private static string? SniffImageExtension(byte[] b)
+    {
+        var n = b.Length;
+
+        if (n >= 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47
+                   && b[4] == 0x0D && b[5] == 0x0A && b[6] == 0x1A && b[7] == 0x0A)
+            return ".png";
+
+        if (n >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF)
+            return ".jpg";
+
+        if (n >= 6 && b[0] == (byte)'G' && b[1] == (byte)'I' && b[2] == (byte)'F'
+                   && b[3] == (byte)'8' && (b[4] == (byte)'7' || b[4] == (byte)'9') && b[5] == (byte)'a')
+            return ".gif";
+
+        if (n >= 2 && b[0] == (byte)'B' && b[1] == (byte)'M')
+            return ".bmp";
+
+        // WEBP is a RIFF container whose form type at bytes 8..11 is "WEBP";
+        // a RIFF that is a .wav etc. must NOT be taken for an image.
+        if (n >= 12 && b[0] == (byte)'R' && b[1] == (byte)'I' && b[2] == (byte)'F' && b[3] == (byte)'F'
+                    && b[8] == (byte)'W' && b[9] == (byte)'E' && b[10] == (byte)'B' && b[11] == (byte)'P')
+            return ".webp";
+
+        return null;
     }
 
     public void Load()

@@ -1,9 +1,34 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 84 (stage `quizbuilder-android-parity`)
-**Deliverable:** `QuizBuilder v0.26.0.84.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b84 = review perf cluster: virtualize the desktop take window (#7) + resume-scroll rewrite,
-bank thumbnail cache (#6), cached All() sort (#8). b83 (answer lock) is CI-GREEN, confirmed by J.**
+**Last shipped:** v0.26.0 build 85 (stage `quizbuilder-android-parity`)
+**Deliverable:** `QuizBuilder v0.26.0.85.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b85 = review fix #5 (last actionable review item): bank image extension sniffed from bytes
+so identical images dedupe across upload names. b84 (perf cluster) is CI-GREEN, confirmed by J. The code
+review's actionable list is now fully cleared (preview virtualization intentionally deferred).**
+
+---
+
+## b85 — bank image extension from content, not filename (review #5)
+
+`QuestionBankService.SetImage` named the sidecar file `{hash32}{ext}` where `ext` came from the upload's
+FILENAME. So the same bytes added as `photo.png` and `photo.jpg` hashed identically but got two paths →
+two identical files. Fix: new private `SniffImageExtension(byte[])` reads the magic bytes (PNG/JPEG/GIF/
+BMP/WEBP, with the RIFF-but-not-WEBP trap handled) and that wins; `SafeExtension(filename)` is the
+fallback only when bytes match nothing. Now identical content → identical path → one file.
+
+Proven in `tools/port/image_sniff_port.py`. The sniffer is private (tested via `SetImage` behaviour, the
+right level): `FakePng` helper upgraded to a real 8-byte PNG signature so existing image tests exercise
+the sniff path; added `SameImageUnderDifferentUploadNamesDedupesToOneFile` (.png + .jpg names, same bytes
+→ one `.png` file) and `UnrecognisedBytesFallBackToTheFilenameExtension`. validate.py: ALL 24 PASS.
+
+Core-only, no signature changes (private method added). Ordinary risk.
+
+**Review status: COMPLETE.** #1 atomic writes ✓(b82) · #3 answer lock ✓(b83) · #6/#7/#8 perf ✓(b84) ·
+#5 image dedup ✓(b85). #2 folded into #1. Preview virtualization deliberately deferred (see b84 notes;
+revisit only on a real preview slowdown). Nothing else actionable remains from the 2026-12-09 review. Open
+feature backlog: audio/video in questions (deferred by J, multi-build effort — scope it when asked).
+
+---
 
 ---
 
