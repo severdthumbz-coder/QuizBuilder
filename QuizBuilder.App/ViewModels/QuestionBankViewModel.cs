@@ -62,7 +62,27 @@ public sealed class BankEntryRowViewModel : ViewModelBase
     /// Null when there's no image. The view binds this to an Image source via a
     /// bytes→BitmapImage converter.
     /// </summary>
-    public byte[]? ImageBytes => HasImage ? _loadImage(Entry.Id) : null;
+    private byte[]? _imageBytes;
+    private bool _imageLoaded;
+
+    /// <summary>
+    /// Thumbnail bytes, read from the sidecar once and cached. The view binds
+    /// this for a BitmapImage; without the cache a long image-heavy bank re-reads
+    /// every file from disk on each binding evaluation (scrolling, redraws). A
+    /// row is rebuilt whenever its entry changes, so the cache can't go stale.
+    /// </summary>
+    public byte[]? ImageBytes
+    {
+        get
+        {
+            if (!_imageLoaded)
+            {
+                _imageBytes = HasImage ? _loadImage(Entry.Id) : null;
+                _imageLoaded = true;
+            }
+            return _imageBytes;
+        }
+    }
 
     public RelayCommand RemoveCommand { get; }
     public RelayCommand AddToQuizCommand { get; }

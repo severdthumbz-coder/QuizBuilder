@@ -26,6 +26,12 @@ public sealed class QuestionBankService : IQuestionBankService
     private readonly string _imageDir;
     private List<BankEntry> _entries = new();
 
+    // Cached newest-first snapshot for All(), rebuilt lazily after any change.
+    // All() is called several times per bank refresh; re-sorting the whole list
+    // each time is wasted work once the bank is large. Invalidated by
+    // InvalidateCache() wherever _entries or an entry's order-key could change.
+    private IReadOnlyList<BankEntry>? _sortedCache;
+
     public QuestionBankService(string? overrideDirectory = null)
     {
         var dir = overrideDirectory ?? AppContext.BaseDirectory;
@@ -36,7 +42,10 @@ public sealed class QuestionBankService : IQuestionBankService
     public event EventHandler? BankChanged;
 
     public IReadOnlyList<BankEntry> All() =>
-        _entries.OrderByDescending(e => e.AddedUtc).ToList();
+        _sortedCache ??= _entries.OrderByDescending(e => e.AddedUtc).ToList();
+
+    /// <summary>Drop the All() snapshot after any change to the entry set.</summary>
+    private void InvalidateCache() => _sortedCache = null;
 
     public IReadOnlyList<string> Tags() =>
         BankTagging.DistinctTags(_entries.Select(e => (IReadOnlyList<string>)e.Tags));
@@ -218,6 +227,8 @@ public sealed class QuestionBankService : IQuestionBankService
 
     public void Load()
     {
+        InvalidateCache();
+
         // Heal a backup left by a crash during an atomic replace's fallback path
         // (the target would be missing with a .bak beside it).
         AtomicFile.RecoverIfInterrupted(_path);
@@ -254,6 +265,10 @@ public sealed class QuestionBankService : IQuestionBankService
 
     private void Persist()
     {
+        // Any change routes through here, so this is the one place guaranteed to
+        // run after a mutation -- drop the All() snapshot so the next read rebuilds.
+        InvalidateCache();
+
         try
         {
             var json = JsonSerializer.Serialize(_entries, SettingsService.JsonOptions);

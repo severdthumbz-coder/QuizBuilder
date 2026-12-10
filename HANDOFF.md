@@ -1,9 +1,49 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 83 (stage `quizbuilder-android-parity`)
-**Deliverable:** `QuizBuilder v0.26.0.83.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b83 = review fix #3: lock a study-mode answer once checked, BOTH apps. b82 (atomic writes)
-is CI-GREEN, confirmed by J.**
+**Last shipped:** v0.26.0 build 84 (stage `quizbuilder-android-parity`)
+**Deliverable:** `QuizBuilder v0.26.0.84.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b84 = review perf cluster: virtualize the desktop take window (#7) + resume-scroll rewrite,
+bank thumbnail cache (#6), cached All() sort (#8). b83 (answer lock) is CI-GREEN, confirmed by J.**
+
+---
+
+## b84 — large-quiz performance (review #7 + #6 + #8)
+
+**#7 virtualize the take window.** `TakeQuizWindow`'s question host was a plain `ItemsControl` inside a
+`ScrollViewer` — no virtualization, so a 400+ Q sitting realized every question's visual tree at once
+(slow open, heavy memory). Changed to a `ListBox` that OWNS its scroll (`CanContentScroll=True`,
+`VirtualizingStackPanel.IsVirtualizing`, `Recycling`), with an `ItemContainerStyle` stripping all
+selection/hover/focus chrome so it still reads as a plain list. Removed the outer `ScrollViewer` (an outer
+scroller gives infinite height → defeats virtualization); the host is now in a `DockPanel` with the quiz
+description **pinned** at top (`DockPanel.Dock=Top`) — J chose "pin it" over "scroll with questions".
+Resume-scroll (b76) rewritten: `ListBox.ScrollIntoView(item)` instead of
+`ItemContainerGenerator`-by-index (which returns null for virtualized off-screen rows). New validate
+check **[24]** locks this in (ListBox + settings + ScrollIntoView, no index-container lookup).
+
+**#6 bank thumbnail cache.** `BankEntryRowViewModel.ImageBytes` read the sidecar file on every binding
+evaluation; now reads once and caches (`_imageLoaded`). Rows are rebuilt when their entry changes, so no
+staleness.
+
+**#8 cached All() sort.** `QuestionBankService.All()` re-sorted the whole list each call (several per
+refresh). Now caches the newest-first snapshot in `_sortedCache`, invalidated in `Persist()` (every
+mutation routes through it) and `Load()`. Test added: All() still reflects adds/removes/edits.
+
+**DELIBERATELY NOT DONE — preview virtualization.** The review listed take AND preview. Preview
+(`PreviewView`) is a TWO-LEVEL grouped list (Sections → Questions) inside a fixed-width "paper" Border,
+with title/description/pass-mark/section-headers structurally interleaved. WPF doesn't virtualize nested
+ItemsControls under an outer scroller; doing it right means flattening sections+questions into one list
+with group headers — a bigger rewrite that changes the paper look, for a surface that's a quick glance
+(not sat through like the take window). Judged high-risk / low-reward; left as-is. Revisit only if J hits
+a real preview slowdown on the 400+ quiz.
+
+WPF/Core only — ordinary risk, but #7 is a structural layout change so eyeball the take window after CI.
+ALL 24 PASS.
+
+**Review status:** #1 ✓(b82) · #3 ✓(b83) · #6/#7/#8 ✓(b84). Remaining: #5 (sidecar image extension from
+bytes) — small, can ride any bank build. #2 folded into #1. Preview virtualization intentionally deferred
+(above). That's the end of the review's actionable list except #5.
+
+---
 
 ---
 

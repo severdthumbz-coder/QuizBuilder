@@ -1043,6 +1043,39 @@ def check_study_mode_answer_lock():
         ok("both apps lock the answer after Check in study mode")
 
 
+def check_take_window_virtualized():
+    """
+    [24] The desktop take window virtualizes its question list.
+
+    A 400+ question sitting must not realize every question's visual tree at
+    once. The host must be a ListBox (owns its scroll + virtualizes), carry the
+    virtualization settings, and resume-scroll must use ScrollIntoView — the old
+    ItemsControl + ContainerFromIndex approach doesn't virtualize and its scroll
+    returns null for off-screen rows. Guard against a regression to ItemsControl.
+    """
+    print("\n[24] Desktop take window virtualizes the question list")
+
+    xaml = os.path.join(ROOT, "QuizBuilder.App/Views/TakeQuizWindow.xaml")
+    if os.path.exists(xaml):
+        s = open(xaml, encoding="utf-8").read()
+        if 'ListBox x:Name="QuestionsHost"' not in s:
+            fail("QuestionsHost is not a ListBox (needed to virtualize the paper)")
+        if "VirtualizingStackPanel.IsVirtualizing" not in s or "CanContentScroll" not in s:
+            fail("QuestionsHost is missing virtualization settings")
+
+    cs = os.path.join(ROOT, "QuizBuilder.App/Views/TakeQuizWindow.xaml.cs")
+    if os.path.exists(cs):
+        c = open(cs, encoding="utf-8").read()
+        if "ScrollIntoView" not in c:
+            fail("resume-scroll must use ListBox.ScrollIntoView (works under virtualization)")
+        if "ContainerFromIndex" in c:
+            fail("resume-scroll still uses ContainerFromIndex (returns null for "
+                 "virtualized off-screen rows)")
+
+    if not failures:
+        ok("take window uses a virtualizing ListBox with ScrollIntoView resume")
+
+
 def main():
     print("=" * 60)
     print("  Quiz Builder pre-build validation")
@@ -1071,6 +1104,7 @@ def main():
     check_answer_key_export()
     check_atomic_store_writes()
     check_study_mode_answer_lock()
+    check_take_window_virtualized()
 
     print("\n" + "=" * 60)
     if failures:

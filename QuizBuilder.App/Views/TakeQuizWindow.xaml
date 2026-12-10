@@ -287,22 +287,54 @@
             </Grid>
         </Border>
 
-        <!-- The paper -->
-        <ScrollViewer Grid.Row="1"
-                      x:Name="PaperScroller"
-                      VerticalScrollBarVisibility="Auto"
-                      Visibility="{Binding IsSubmitted, Converter={StaticResource BoolVisInv}}">
-            <StackPanel Margin="24,20" MaxWidth="760" HorizontalAlignment="Left">
+        <!-- The paper. The question list is a virtualizing ListBox that owns its
+             own scrolling, so a 400+ question quiz only realizes the rows on
+             screen (not the whole paper at once). The description is pinned above
+             it rather than scrolling with the questions. The ListBox is styled to
+             read as a plain list: no selection highlight, no focus rectangle. -->
+        <DockPanel Grid.Row="1"
+                   Margin="24,20"
+                   LastChildFill="True"
+                   Visibility="{Binding IsSubmitted, Converter={StaticResource BoolVisInv}}">
 
-                <StackPanel views:DescriptionPresenter.FormattedDescription="{Binding Description}"
-                            TextElement.Foreground="{DynamicResource Brush.TextSecondary}"
-                            TextElement.FontFamily="{DynamicResource Font.Family}"
-                            TextElement.FontSize="{DynamicResource Font.Size.Caption}"
-                            Margin="0,0,0,16"
-                            Visibility="{Binding HasDescription, Converter={StaticResource BoolVis}}" />
+            <StackPanel DockPanel.Dock="Top"
+                        MaxWidth="760" HorizontalAlignment="Left"
+                        views:DescriptionPresenter.FormattedDescription="{Binding Description}"
+                        TextElement.Foreground="{DynamicResource Brush.TextSecondary}"
+                        TextElement.FontFamily="{DynamicResource Font.Family}"
+                        TextElement.FontSize="{DynamicResource Font.Size.Caption}"
+                        Margin="0,0,0,16"
+                        Visibility="{Binding HasDescription, Converter={StaticResource BoolVis}}" />
 
-                <ItemsControl x:Name="QuestionsHost" ItemsSource="{Binding Questions}">
-                    <ItemsControl.ItemTemplate>
+                <ListBox x:Name="QuestionsHost" ItemsSource="{Binding Questions}"
+                         MaxWidth="760" HorizontalAlignment="Left"
+                         HorizontalContentAlignment="Stretch"
+                         BorderThickness="0" Background="Transparent" Padding="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         VirtualizingStackPanel.IsVirtualizing="True"
+                         VirtualizingStackPanel.VirtualizationMode="Recycling"
+                         ScrollViewer.CanContentScroll="True"
+                         KeyboardNavigation.TabNavigation="Continue">
+                    <ListBox.ItemContainerStyle>
+                        <!-- Plain list: no selection/hover chrome, no focus box. -->
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Margin" Value="0" />
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="BorderThickness" Value="0" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Focusable" Value="False" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <ContentPresenter />
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
                         <DataTemplate>
                             <Border Background="{DynamicResource Brush.Surface}"
                                     BorderBrush="{DynamicResource Brush.Border}"
@@ -452,10 +484,9 @@
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
-        </ScrollViewer>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+        </DockPanel>
 
         <!-- Results -->
         <!--

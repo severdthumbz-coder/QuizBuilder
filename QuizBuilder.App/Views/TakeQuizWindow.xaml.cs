@@ -45,9 +45,10 @@ public partial class TakeQuizWindow : Window
 
         if (_viewModel.ResumeFirstUnansweredIndex is not { } index) return;
 
-        // Defer to a lower priority than Loaded so the ItemsControl has generated
-        // its containers and done an initial layout; BringIntoView before that
-        // scrolls to a zero-sized placeholder and lands in the wrong place.
+        // Defer below Loaded so the ListBox has done an initial layout. With UI
+        // virtualization the off-screen containers don't exist, so looking a
+        // container up by index would see null and no-op; ListBox.ScrollIntoView
+        // works on the item (realizing it) regardless.
         Dispatcher.BeginInvoke(
             System.Windows.Threading.DispatcherPriority.Background,
             new Action(() => ScrollQuestionIntoView(index)));
@@ -57,8 +58,7 @@ public partial class TakeQuizWindow : Window
     {
         if (index < 0 || index >= QuestionsHost.Items.Count) return;
 
-        if (QuestionsHost.ItemContainerGenerator.ContainerFromIndex(index) is FrameworkElement container)
-            container.BringIntoView();
+        QuestionsHost.ScrollIntoView(QuestionsHost.Items[index]);
     }
 
     /// <summary>

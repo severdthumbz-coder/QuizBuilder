@@ -198,6 +198,27 @@ public class QuestionBankServiceTests : IDisposable
         Assert.Empty(service.All());
     }
 
+    [Fact]
+    public void AllReflectsAddsAndRemovesDespiteCaching()
+    {
+        // All() caches the sorted snapshot (b84 perf); the cache must invalidate
+        // on every mutation or the list would go stale.
+        var service = new QuestionBankService(_dir);
+        Assert.Empty(service.All());          // caches empty
+
+        var a = service.Add(Mc("a"));
+        Assert.Single(service.All());         // cache rebuilt after Add
+
+        service.Add(Mc("b"));
+        Assert.Equal(2, service.All().Count); // and again
+
+        service.Remove(a.Id);
+        Assert.Single(service.All());         // and after Remove
+
+        service.SetTags(service.All()[0].Id, new[] { "x" });
+        Assert.Equal(new[] { "x" }, service.All()[0].Tags); // in-place edit visible too
+    }
+
     // ---- images (b79) ----
 
     private static byte[] FakePng(byte seed) =>

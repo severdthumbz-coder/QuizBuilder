@@ -122,6 +122,11 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 84, "2026-12-09", new[]
+        {
+            "Performance for large quizzes: taking a quiz with hundreds of questions now stays fast and light — the sitting only builds the questions currently on screen instead of all of them at once. Resuming still jumps to where you left off. (The quiz description now stays pinned at the top while the questions scroll beneath it.)",
+            "The question bank is a little quicker too: question thumbnails load once instead of being re-read while you scroll, and the list no longer re-sorts itself on every refresh.",
+        }),
         new VersionEntry("0.26.0", 83, "2026-12-09", new[]
         {
             "Study mode fix: once you press \"Check answer\" on a question, that answer is now locked in — the controls grey out — so the Correct / Not-quite verdict and explanation you're shown always match what gets scored. Previously you could change the answer after checking, and the shown verdict could disagree with the final grade. Applies on both the desktop and mobile apps.",
