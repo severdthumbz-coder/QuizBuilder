@@ -760,7 +760,19 @@
                                  Text="{Binding AiLocalEndpointUrl, UpdateSourceTrigger=LostFocus}" />
                     </StackPanel>
 
-                    <!-- Cloud notice for Claude -->
+                    <!-- Custom endpoint URL -->
+                    <StackPanel Visibility="{Binding IsCustomSelected, Converter={StaticResource BoolVis}}">
+                        <TextBlock Text="Endpoint URL" Style="{StaticResource SectionHeading}"
+                                   FontSize="{DynamicResource Font.Size.Body}" Margin="0,12,0,4" />
+                        <TextBlock Text="A remote OpenAI-compatible chat-completions endpoint, e.g. https://api.example.com/v1. Your API key below is sent as a bearer token. (GrammarBot is NOT OpenAI-style — use the GrammarBot option for that.)"
+                                   Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                        <TextBox Width="360" HorizontalAlignment="Left" Padding="6,4" Margin="0,6,0,0"
+                                 FontFamily="{DynamicResource Font.Family.Mono}"
+                                 FontSize="{DynamicResource Font.Size.Body}"
+                                 Text="{Binding AiCustomEndpointUrl, UpdateSourceTrigger=LostFocus}" />
+                    </StackPanel>
+
+                    <!-- Cloud notice (names the actual destination) -->
                     <Border Background="{DynamicResource Brush.SurfaceSunken}"
                             Padding="10,8" Margin="0,12,0,0"
                             Visibility="{Binding ShowsCloudNotice, Converter={StaticResource BoolVis}}">
@@ -768,7 +780,7 @@
                                    FontFamily="{DynamicResource Font.Family}"
                                    FontSize="{DynamicResource Font.Size.Caption}"
                                    Foreground="{DynamicResource Brush.TextSecondary}"
-                                   Text="With Claude selected, the text of the section (or study cards) you choose to check is sent to Anthropic's servers when you run a check. Nothing is sent until you explicitly run an AI check." />
+                                   Text="{Binding CloudNoticeText}" />
                     </Border>
 
                     <!-- API key (Claude) -->
@@ -807,8 +819,8 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <!-- Model (both cloud + local) -->
-                    <StackPanel Visibility="{Binding IsLocalEndpointSelected, Converter={StaticResource BoolVis}}">
+                    <!-- Model (OpenAI-style providers: local, Claude, custom) -->
+                    <StackPanel Visibility="{Binding UsesModel, Converter={StaticResource BoolVis}}">
                         <TextBlock Text="Model (optional)" Style="{StaticResource SectionHeading}"
                                    FontSize="{DynamicResource Font.Size.Body}" Margin="0,12,0,4" />
                         <TextBox Width="360" HorizontalAlignment="Left" Padding="6,4"
@@ -816,12 +828,6 @@
                                  FontSize="{DynamicResource Font.Size.Body}"
                                  Text="{Binding AiModel, UpdateSourceTrigger=LostFocus}" />
                     </StackPanel>
-
-                    <TextBlock Text="This sets up AI review. Running it — choosing a section, study cards, or the whole quiz to check — comes from the Check buttons and is coming in a later update."
-                               Style="{StaticResource Hint}"
-                               TextWrapping="Wrap"
-                               Margin="0,12,0,0"
-                               Visibility="{Binding IsClaudeSelected, Converter={StaticResource BoolVis}}" />
                 </StackPanel>
             </Border>
 

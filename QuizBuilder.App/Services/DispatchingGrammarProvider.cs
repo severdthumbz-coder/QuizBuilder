@@ -21,15 +21,21 @@ public sealed class DispatchingGrammarProvider : IGrammarReviewProvider
     private readonly ISettingsService _settings;
     private readonly IGrammarReviewProvider _local;
     private readonly IGrammarReviewProvider _claude;
+    private readonly IGrammarReviewProvider _grammarBot;
+    private readonly IGrammarReviewProvider _custom;
 
     public DispatchingGrammarProvider(
         ISettingsService settings,
         IGrammarReviewProvider local,
-        IGrammarReviewProvider claude)
+        IGrammarReviewProvider claude,
+        IGrammarReviewProvider grammarBot,
+        IGrammarReviewProvider custom)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _local = local ?? throw new ArgumentNullException(nameof(local));
         _claude = claude ?? throw new ArgumentNullException(nameof(claude));
+        _grammarBot = grammarBot ?? throw new ArgumentNullException(nameof(grammarBot));
+        _custom = custom ?? throw new ArgumentNullException(nameof(custom));
     }
 
     public string DisplayName => Active?.DisplayName ?? "AI grammar review (off)";
@@ -38,6 +44,8 @@ public sealed class DispatchingGrammarProvider : IGrammarReviewProvider
     {
         AiProvider.LocalEndpoint => _local,
         AiProvider.Claude => _claude,
+        AiProvider.GrammarBot => _grammarBot,
+        AiProvider.Custom => _custom,
         _ => null, // Off
     };
 

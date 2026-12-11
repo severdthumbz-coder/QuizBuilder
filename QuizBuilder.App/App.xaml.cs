@@ -108,7 +108,19 @@ public partial class App : Application
             var claude = new ClaudeReviewProvider(
                 () => (settings.GetAiReviewKey(), settings.Current.AiReview.Model));
 
-            return new DispatchingGrammarProvider(settings, local, claude);
+            var grammarBot = new GrammarBotReviewProvider(
+                () => settings.GetAiReviewKey());
+
+            // Custom = the same OpenAI-style transport as local, but a remote
+            // endpoint authenticated with the saved AI-review key as a bearer
+            // token. Reuses LocalEndpointReviewProvider with a key getter + label.
+            var custom = new LocalEndpointReviewProvider(
+                () => (settings.Current.AiReview.CustomEndpointUrl, settings.Current.AiReview.Model),
+                http: null,
+                apiKey: () => settings.GetAiReviewKey(),
+                displayName: "Custom");
+
+            return new DispatchingGrammarProvider(settings, local, claude, grammarBot, custom);
         });
 
         _services = services.BuildServiceProvider();

@@ -28,17 +28,31 @@ public sealed class LocalEndpointReviewProvider : IGrammarReviewProvider
 {
     private readonly HttpClient _http;
     private readonly Func<(string? endpoint, string? model)> _config;
+    private readonly Func<string?>? _apiKey;
+    private readonly string _displayName;
 
     /// <param name="config">Supplies the current endpoint URL and model from
     /// settings at call time (so a settings change takes effect without
     /// rebuilding the provider).</param>
-    public LocalEndpointReviewProvider(Func<(string? endpoint, string? model)> config, HttpClient? http = null)
+    /// <param name="apiKey">Optional: supplies a bearer token sent as
+    /// <c>Authorization: Bearer …</c>. Null (the default) means no auth header —
+    /// the local-server case. A remote OpenAI-style "custom" endpoint passes a
+    /// key getter here.</param>
+    /// <param name="displayName">Label for this provider instance. Defaults to
+    /// "Local endpoint"; the custom-endpoint registration passes "Custom".</param>
+    public LocalEndpointReviewProvider(
+        Func<(string? endpoint, string? model)> config,
+        HttpClient? http = null,
+        Func<string?>? apiKey = null,
+        string displayName = "Local endpoint")
     {
         _config = config ?? throw new ArgumentNullException(nameof(config));
         _http = http ?? new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        _apiKey = apiKey;
+        _displayName = displayName;
     }
 
-    public string DisplayName => "Local endpoint";
+    public string DisplayName => _displayName;
 
     public async Task<GrammarReviewResult> ReviewAsync(
         IReadOnlyList<GrammarField> fields,
@@ -74,6 +88,14 @@ public sealed class LocalEndpointReviewProvider : IGrammarReviewProvider
                 Content = new StringContent(
                     JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json"),
             };
+
+            // A custom remote endpoint is authenticated with a bearer token; a
+            // local server usually isn't, so the header is added only when a key
+            // getter was supplied and returns a non-blank value.
+            var key = _apiKey?.Invoke();
+            if (!string.IsNullOrWhiteSpace(key))
+                request.Headers.Authorization =
+                    new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", key);
 
             using var response = await _http.SendAsync(request, cancellationToken);
             body = await response.Content.ReadAsStringAsync(cancellationToken);

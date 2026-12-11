@@ -756,6 +756,8 @@ public sealed class SettingsViewModel : ViewModelBase
         new AiProviderOption(AiProvider.Off, "Off — no AI review (default)"),
         new AiProviderOption(AiProvider.LocalEndpoint, "Local endpoint (stays on your machine/network)"),
         new AiProviderOption(AiProvider.Claude, "Claude (sends text to Anthropic)"),
+        new AiProviderOption(AiProvider.GrammarBot, "GrammarBot (sends text to grammarbot.io)"),
+        new AiProviderOption(AiProvider.Custom, "Custom endpoint (OpenAI-style, your own URL + key)"),
     };
 
     public AiProviderOption SelectedAiProvider
@@ -769,20 +771,46 @@ public sealed class SettingsViewModel : ViewModelBase
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsLocalEndpointSelected));
             OnPropertyChanged(nameof(IsClaudeSelected));
+            OnPropertyChanged(nameof(IsCustomSelected));
             OnPropertyChanged(nameof(ShowsCloudNotice));
             OnPropertyChanged(nameof(NeedsApiKey));
+            OnPropertyChanged(nameof(UsesModel));
+            OnPropertyChanged(nameof(CloudNoticeText));
         }
     }
 
     public bool IsLocalEndpointSelected => Ai.Provider == AiProvider.LocalEndpoint;
     public bool IsClaudeSelected => Ai.Provider == AiProvider.Claude;
 
-    /// <summary>Shown when the selected provider sends content off-device, so the
-    /// privacy implication is never hidden.</summary>
-    public bool ShowsCloudNotice => Ai.Provider == AiProvider.Claude;
+    /// <summary>The custom endpoint needs its own URL field shown.</summary>
+    public bool IsCustomSelected => Ai.Provider == AiProvider.Custom;
 
-    /// <summary>Claude needs a key; a local endpoint usually doesn't.</summary>
-    public bool NeedsApiKey => Ai.Provider == AiProvider.Claude;
+    /// <summary>Shown when the selected provider sends content off-device, so the
+    /// privacy implication is never hidden. True for every cloud provider.</summary>
+    public bool ShowsCloudNotice =>
+        Ai.Provider is AiProvider.Claude or AiProvider.GrammarBot or AiProvider.Custom;
+
+    /// <summary>The cloud providers need a key; a local endpoint usually doesn't.</summary>
+    public bool NeedsApiKey =>
+        Ai.Provider is AiProvider.Claude or AiProvider.GrammarBot or AiProvider.Custom;
+
+    /// <summary>Whether a model name is used (every OpenAI-style provider; not
+    /// GrammarBot, which has no model selection).</summary>
+    public bool UsesModel =>
+        Ai.Provider is AiProvider.LocalEndpoint or AiProvider.Claude or AiProvider.Custom;
+
+    /// <summary>Provider-specific wording for the "sends your text" notice, so it
+    /// names the actual destination instead of always saying Claude/Anthropic.</summary>
+    public string CloudNoticeText => Ai.Provider switch
+    {
+        AiProvider.Claude =>
+            "With Claude selected, the text you choose to check is sent to Anthropic's servers when you run a check. Nothing is sent until you explicitly run an AI check.",
+        AiProvider.GrammarBot =>
+            "With GrammarBot selected, the text you choose to check is sent to grammarbot.io when you run a check. Nothing is sent until you explicitly run an AI check.",
+        AiProvider.Custom =>
+            "With a custom endpoint, the text you choose to check is sent to the URL you set below when you run a check. Nothing is sent until you explicitly run an AI check.",
+        _ => string.Empty,
+    };
 
     public string? AiLocalEndpointUrl
     {
@@ -791,6 +819,18 @@ public sealed class SettingsViewModel : ViewModelBase
         {
             if (Ai.LocalEndpointUrl == value) return;
             Ai.LocalEndpointUrl = value;
+            Save();
+            OnPropertyChanged();
+        }
+    }
+
+    public string? AiCustomEndpointUrl
+    {
+        get => Ai.CustomEndpointUrl;
+        set
+        {
+            if (Ai.CustomEndpointUrl == value) return;
+            Ai.CustomEndpointUrl = value;
             Save();
             OnPropertyChanged();
         }

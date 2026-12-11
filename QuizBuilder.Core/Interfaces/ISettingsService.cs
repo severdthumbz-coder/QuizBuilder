@@ -545,6 +545,24 @@ public enum AiProvider
     /// plainly, since it crosses the app's otherwise-offline boundary.
     /// </summary>
     Claude,
+
+    /// <summary>
+    /// GrammarBot (grammarbot.io) — a dedicated grammar/spell API that speaks its
+    /// own request/response shape (form-encoded in, a LanguageTool-style
+    /// matches[] out), NOT the OpenAI chat shape. Has its own adapter; the saved
+    /// AI-review key is its API key. Sends scoped quiz text to GrammarBot.
+    /// </summary>
+    GrammarBot,
+
+    /// <summary>
+    /// A user-supplied endpoint that speaks the OpenAI chat-completions shape
+    /// (same wire format as <see cref="LocalEndpoint"/>, but typically a remote,
+    /// authenticated service). The user provides the base URL (in
+    /// <see cref="AiReviewSettings.CustomEndpointUrl"/>), the model, and an API
+    /// key (the saved AI-review key, sent as a Bearer token). For OpenAI-style
+    /// services GrammarBot is NOT one of these — it has its own option above.
+    /// </summary>
+    Custom,
 }
 
 /// <summary>
@@ -567,9 +585,19 @@ public sealed class AiReviewSettings
     public string? LocalEndpointUrl { get; set; }
 
     /// <summary>
+    /// Base URL for <see cref="AiProvider.Custom"/> — a remote OpenAI-style
+    /// chat-completions endpoint. Ignored for other providers. Separate from
+    /// <see cref="LocalEndpointUrl"/> so switching between a local server and a
+    /// custom remote one doesn't overwrite the other's address. Free-text so old
+    /// settings files without it load unchanged.
+    /// </summary>
+    public string? CustomEndpointUrl { get; set; }
+
+    /// <summary>
     /// Model name to request. For Claude, a model id (e.g. a Claude model
-    /// string); for a local endpoint, whatever that server names the model.
-    /// Optional; the provider supplies a sensible default when null.
+    /// string); for a local or custom endpoint, whatever that server names the
+    /// model. Ignored by GrammarBot (it has no model selection). Optional; the
+    /// provider supplies a sensible default when null.
     /// </summary>
     public string? Model { get; set; }
 }

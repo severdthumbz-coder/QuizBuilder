@@ -1,9 +1,46 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 86 (stage `quizbuilder-android-parity`)
-**Deliverable:** `QuizBuilder v0.26.0.86.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b86 = J request: question/card numbers in the spell + grammar review dialogs. First of two
-(b86 numbers now → b87 GrammarBot + custom provider). b85 is CI-GREEN, confirmed by J.**
+**Last shipped:** v0.26.0 build 87 (stage `quizbuilder-android-parity`)
+**Deliverable:** `QuizBuilder v0.26.0.87.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b87 = GrammarBot + custom AI-review providers (J has a GrammarBot key). Completes the
+2-build spell/grammar request (b86 numbers ✓, b87 providers). b86 is CI-GREEN, confirmed by J.**
+
+---
+
+## b87 — GrammarBot + custom grammar providers (J request)
+
+J has a GrammarBot API key and asked whether it fits the existing provider slots. It does NOT: GrammarBot
+speaks its own protocol (form-encoded POST per text, LanguageTool-style `matches[]` out), not the
+OpenAI chat shape the Local/Claude providers use. J chose "Both" → a dedicated GrammarBot adapter AND a
+generic custom OpenAI-style endpoint.
+
+**Enum:** `AiProvider` gains `GrammarBot` and `Custom`; `AiReviewSettings` gains `CustomEndpointUrl`
+(separate from `LocalEndpointUrl` so the two don't clobber each other). Both nullable/defaulted — old
+settings files load unchanged.
+
+**GrammarBot provider** (`GrammarBotReviewProvider`, App): does NOT use `GrammarReviewEngine`'s
+prompt/parse. Calls `https://api.grammarbot.io/v2/check` once per field (form: api_key, language=en-US,
+text), parses `matches[]`, maps via pure Core `GrammarBotMapper.Map(fieldId, text, matches)` →
+`GrammarSuggestion`. Drops matches with no replacement or an out-of-range span. Caps at 120 fields/check
+(one HTTP call each). Key = the saved AI-review key. Mapping proven in
+`tools/port/grammarbot_map_port.py`, tested in `GrammarBotMapperTests`.
+
+**Custom provider**: reuses `LocalEndpointReviewProvider` (same OpenAI-chat transport) via new OPTIONAL
+ctor params `apiKey` (sent as `Authorization: Bearer`) + `displayName` ("Custom"); existing local
+registration unchanged (params defaulted). Reads `CustomEndpointUrl` + saved key.
+
+**Dispatcher** routes all four (local/claude/grammarbot/custom); **DI** (App.xaml.cs) constructs the two
+new ones. **Settings UI**: dropdown gains both; cloud notice is now a VM property `CloudNoticeText`
+(names the actual destination — Anthropic / grammarbot.io / your URL); new Custom-URL field
+(`AiCustomEndpointUrl`); model field shows for all OpenAI-style providers (`UsesModel`); removed the stale
+"running the check is coming later" hint. Single shared key box serves whichever provider is selected
+(switching providers re-enters the key — acceptable, matches prior single-key model).
+
+New validate check **[26]**. ALL 26 PASS. Dispatcher ctor changed — only the DI call constructs it (no
+mocks). CANNOT verify the live GrammarBot/custom HTTP here — shapes follow GrammarBot's documented
+/v2/check API; J's real key is the confirmation. CI proves compile.
+
+---
 
 ---
 

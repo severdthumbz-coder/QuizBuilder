@@ -1102,6 +1102,46 @@ def check_review_where_label():
         ok("both review dialogs surface the item number via WhereLabel")
 
 
+def check_grammar_providers():
+    """
+    [26] GrammarBot + custom providers wired end to end.
+
+    b87 adds AiProvider.GrammarBot (own adapter, matches[]->GrammarSuggestion via
+    Core GrammarBotMapper) and AiProvider.Custom (OpenAI-style remote endpoint +
+    bearer key). Guard: the enum has both, the mapper + GrammarBot provider
+    exist, the dispatcher routes all four, and DI constructs them — so a refactor
+    can't half-wire a provider (selectable in Settings but dead at call time).
+    """
+    print("\n[26] GrammarBot + custom grammar providers wired")
+
+    enum = os.path.join(ROOT, "QuizBuilder.Core/Interfaces/ISettingsService.cs")
+    if os.path.exists(enum):
+        s = open(enum, encoding="utf-8").read()
+        for v in ("GrammarBot", "Custom", "CustomEndpointUrl"):
+            if v not in s:
+                fail(f"AiProvider/AiReviewSettings is missing {v}")
+
+    if not os.path.exists(os.path.join(ROOT, "QuizBuilder.Core/Services/GrammarBotMapper.cs")):
+        fail("GrammarBotMapper.cs is missing")
+    if not os.path.exists(os.path.join(ROOT, "QuizBuilder.App/Services/GrammarBotReviewProvider.cs")):
+        fail("GrammarBotReviewProvider.cs is missing")
+
+    disp = os.path.join(ROOT, "QuizBuilder.App/Services/DispatchingGrammarProvider.cs")
+    if os.path.exists(disp):
+        d = open(disp, encoding="utf-8").read()
+        if "AiProvider.GrammarBot" not in d or "AiProvider.Custom" not in d:
+            fail("DispatchingGrammarProvider does not route GrammarBot/Custom")
+
+    di = os.path.join(ROOT, "QuizBuilder.App/App.xaml.cs")
+    if os.path.exists(di):
+        a = open(di, encoding="utf-8").read()
+        if "GrammarBotReviewProvider" not in a:
+            fail("App DI never constructs GrammarBotReviewProvider")
+
+    if not failures:
+        ok("GrammarBot + custom providers reach the dispatcher and DI")
+
+
 def main():
     print("=" * 60)
     print("  Quiz Builder pre-build validation")
@@ -1132,6 +1172,7 @@ def main():
     check_study_mode_answer_lock()
     check_take_window_virtualized()
     check_review_where_label()
+    check_grammar_providers()
 
     print("\n" + "=" * 60)
     if failures:
