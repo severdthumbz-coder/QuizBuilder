@@ -54,7 +54,8 @@ public sealed class TextField
         Guid? questionId,
         Func<string> get,
         Action<string> set,
-        Guid? ownerId = null)
+        Guid? ownerId = null,
+        int? itemNumber = null)
     {
         Kind = kind;
         Label = label;
@@ -63,6 +64,7 @@ public sealed class TextField
         Get = get;
         Set = set;
         OwnerId = ownerId;
+        ItemNumber = itemNumber;
     }
 
     public TextFieldKind Kind { get; }
@@ -88,8 +90,37 @@ public sealed class TextField
     /// <summary>Writes the corrected text back to the source location.</summary>
     public Action<string> Set { get; }
 
+    /// <summary>
+    /// 1-based position of the owning item for display in the review panel: a
+    /// question's number within its section (QuestionPrompt/Hint and all
+    /// question-internal fields), or a study card's number within the deck
+    /// (StudyCardFront/Back). Null for quiz title/description and section titles,
+    /// which have no number. Lets a finding read "Q3" / "Card 2" so the author
+    /// knows exactly which item it's in, not just which section.
+    /// </summary>
+    public int? ItemNumber { get; }
+
     /// <summary>Convenience: the current text (never null).</summary>
     public string Text => Get() ?? string.Empty;
+
+    /// <summary>
+    /// A short "where" label for the review panel that names the exact item:
+    /// "Q3 · Choice", "Card 2 · Study card (front)", or just the label for
+    /// quiz-level and section fields that have no number. Shared by the spell and
+    /// grammar dialogs so they read the same.
+    /// </summary>
+    public string WhereLabel
+    {
+        get
+        {
+            if (ItemNumber is not { } n) return Label;
+
+            var prefix = Kind is TextFieldKind.StudyCardFront or TextFieldKind.StudyCardBack
+                ? $"Card {n}"
+                : $"Q{n}";
+            return $"{prefix} · {Label}";
+        }
+    }
 }
 
 /// <summary>
@@ -147,65 +178,76 @@ public static class DocumentTextInventory
                 () => section.Title ?? string.Empty,
                 v => section.Title = v));
 
+            // 1-based question position within the section, for display ("Q3").
+            var number = 0;
             foreach (var question in section.Questions)
             {
                 Guid qid = question.Id;
+                number++;
 
                 fields.Add(new TextField(
                     TextFieldKind.QuestionPrompt, "Question prompt", sid, qid,
                     () => question.Prompt ?? string.Empty,
-                    v => question.Prompt = v));
+                    v => question.Prompt = v,
+                    itemNumber: number));
 
                 fields.Add(new TextField(
                     TextFieldKind.QuestionHint, "Hint", sid, qid,
                     () => question.Hint ?? string.Empty,
-                    v => question.Hint = v));
+                    v => question.Hint = v,
+                    itemNumber: number));
 
-                AddTypeSpecific(fields, sid, qid, question);
+                AddTypeSpecific(fields, sid, qid, question, number);
             }
         }
 
+        // 1-based card position within the deck, for display ("Card 2").
+        var cardNumber = 0;
         foreach (var card in document.StudyCards)
         {
             var c = card; // capture per-iteration
+            cardNumber++;
+
             fields.Add(new TextField(
                 TextFieldKind.StudyCardFront, "Study card (front)", null, null,
                 () => c.Front ?? string.Empty,
                 v => c.Front = v,
-                ownerId: c.Id));
+                ownerId: c.Id,
+                itemNumber: cardNumber));
 
             fields.Add(new TextField(
                 TextFieldKind.StudyCardBack, "Study card (back)", null, null,
                 () => c.Back ?? string.Empty,
                 v => c.Back = v,
-                ownerId: c.Id));
+                ownerId: c.Id,
+                itemNumber: cardNumber));
         }
 
         return fields;
     }
 
-    private static void AddTypeSpecific(List<TextField> fields, Guid sid, Guid qid, Question question)
+    private static void AddTypeSpecific(List<TextField> fields, Guid sid, Guid qid, Question question, int number)
     {
         switch (question)
         {
             case MultipleChoiceSingleQuestion mcs:
-                AddChoices(fields, sid, qid, mcs.Choices);
+                AddChoices(fields, sid, qid, mcs.Choices, number);
                 break;
 
             case MultipleChoiceMultipleQuestion mcm:
-                AddChoices(fields, sid, qid, mcm.Choices);
+                AddChoices(fields, sid, qid, mcm.Choices, number);
                 break;
 
             case ShortAnswerQuestion sa:
                 AddStringList(fields, sid, qid, TextFieldKind.AcceptedAnswer,
-                    "Accepted answer", sa.AcceptedAnswers);
+                    "Accepted answer", sa.AcceptedAnswers, number);
                 break;
 
             case FillInTheBlankQuestion fb:
                 foreach (var blank in fb.Blanks)
                 {
                     AddStringList(fields, sid, qid, TextFieldKind.BlankAnswer,
-                        $"Blank {blank.Ordinal} answer", blank.AcceptedAnswers);
+                        $"Blank {blank.Ordinal} answer", blank.AcceptedAnswers, number);
                 }
                 break;
 
@@ -217,26 +259,29 @@ public static class DocumentTextInventory
                     fields.Add(new TextField(
                         TextFieldKind.MatchLeft, "Match (left)", sid, qid,
                         () => p.Left ?? string.Empty,
-                        v => p.Left = v));
+                        v => p.Left = v,
+                        itemNumber: number));
                     fields.Add(new TextField(
                         TextFieldKind.MatchRight, "Match (right)", sid, qid,
                         () => p.Right ?? string.Empty,
-                        v => p.Right = v));
+                        v => p.Right = v,
+                        itemNumber: number));
                 }
                 AddStringList(fields, sid, qid, TextFieldKind.Distractor,
-                    "Distractor", mq.Distractors);
+                    "Distractor", mq.Distractors, number);
                 break;
 
             case SequenceQuestion sq:
                 AddStringList(fields, sid, qid, TextFieldKind.SequenceItem,
-                    "Sequence item", sq.Items);
+                    "Sequence item", sq.Items, number);
                 break;
 
             case EssayQuestion eq:
                 fields.Add(new TextField(
                     TextFieldKind.RubricNotes, "Rubric notes", sid, qid,
                     () => eq.RubricNotes ?? string.Empty,
-                    v => eq.RubricNotes = v));
+                    v => eq.RubricNotes = v,
+                    itemNumber: number));
                 break;
 
             // TrueFalseQuestion contributes prompt + hint only: no extra text.
@@ -245,7 +290,7 @@ public static class DocumentTextInventory
 
             case DropdownQuestion dd:
                 // Same as single-choice: its options are checkable text.
-                AddChoices(fields, sid, qid, dd.Choices);
+                AddChoices(fields, sid, qid, dd.Choices, number);
                 break;
 
             // NumericQuestion contributes prompt + hint only; the target is a
@@ -255,7 +300,7 @@ public static class DocumentTextInventory
         }
     }
 
-    private static void AddChoices(List<TextField> fields, Guid sid, Guid qid, List<Choice> choices)
+    private static void AddChoices(List<TextField> fields, Guid sid, Guid qid, List<Choice> choices, int number)
     {
         foreach (var choice in choices)
         {
@@ -263,7 +308,8 @@ public static class DocumentTextInventory
             fields.Add(new TextField(
                 TextFieldKind.ChoiceText, "Choice", sid, qid,
                 () => c.Text ?? string.Empty,
-                v => c.Text = v));
+                v => c.Text = v,
+                itemNumber: number));
         }
     }
 
@@ -274,7 +320,7 @@ public static class DocumentTextInventory
     /// </summary>
     private static void AddStringList(
         List<TextField> fields, Guid sid, Guid qid,
-        TextFieldKind kind, string label, List<string> list)
+        TextFieldKind kind, string label, List<string> list, int number)
     {
         for (int i = 0; i < list.Count; i++)
         {
@@ -282,7 +328,8 @@ public static class DocumentTextInventory
             fields.Add(new TextField(
                 kind, label, sid, qid,
                 () => list[index] ?? string.Empty,
-                v => list[index] = v));
+                v => list[index] = v,
+                itemNumber: number));
         }
     }
 }

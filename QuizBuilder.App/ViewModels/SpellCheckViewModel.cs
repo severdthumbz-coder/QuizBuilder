@@ -74,7 +74,7 @@ public sealed class SpellIssueRowViewModel : ViewModelBase
     }
 
     /// <summary>The field label plus location, e.g. "Question prompt".</summary>
-    public string Where => Field.Label;
+    public string Where => Field.WhereLabel;
 
     private bool _isResolved;
     public bool IsResolved

@@ -294,6 +294,92 @@ public class DocumentTextInventoryTests
         Assert.Null(First(fields, TextFieldKind.QuizTitle).OwnerId);
     }
 
+    // ---- item numbers + where-label (b86) ----
+
+    [Fact]
+    public void QuestionFieldsCarryTheir1BasedNumberWithinTheSection()
+    {
+        var doc = new QuizDocument();
+        doc.Sections.Add(new Section
+        {
+            Title = "A",
+            Questions =
+            {
+                new TrueFalseQuestion { Prompt = "q1", CorrectAnswer = true },
+                new TrueFalseQuestion { Prompt = "q2", CorrectAnswer = false },
+            },
+        });
+        doc.Sections.Add(new Section
+        {
+            Title = "B",
+            Questions = { new TrueFalseQuestion { Prompt = "q3", CorrectAnswer = true } },
+        });
+
+        var prompts = DocumentTextInventory.Enumerate(doc)
+            .Where(f => f.Kind == TextFieldKind.QuestionPrompt)
+            .ToList();
+
+        // Section A: 1, 2. Section B restarts at 1.
+        Assert.Equal(new int?[] { 1, 2, 1 }, prompts.Select(p => p.ItemNumber));
+    }
+
+    [Fact]
+    public void ChoicesInheritTheirQuestionsNumber()
+    {
+        var doc = new QuizDocument();
+        var mc = new MultipleChoiceSingleQuestion { Prompt = "q" };
+        mc.Choices.Add(new Choice { Text = "a", IsCorrect = true });
+        mc.Choices.Add(new Choice { Text = "b" });
+        doc.Sections.Add(new Section { Title = "S", Questions = { new TrueFalseQuestion { Prompt = "first", CorrectAnswer = true }, mc } });
+
+        var choices = DocumentTextInventory.Enumerate(doc)
+            .Where(f => f.Kind == TextFieldKind.ChoiceText)
+            .ToList();
+
+        Assert.All(choices, c => Assert.Equal(2, c.ItemNumber)); // mc is the 2nd question
+    }
+
+    [Fact]
+    public void StudyCardsAreNumberedWithinTheDeck()
+    {
+        var doc = new QuizDocument();
+        doc.StudyCards.Add(new StudyCard { Front = "f1", Back = "b1" });
+        doc.StudyCards.Add(new StudyCard { Front = "f2", Back = "b2" });
+
+        var fronts = DocumentTextInventory.Enumerate(doc)
+            .Where(f => f.Kind == TextFieldKind.StudyCardFront)
+            .ToList();
+
+        Assert.Equal(new int?[] { 1, 2 }, fronts.Select(f => f.ItemNumber));
+    }
+
+    [Fact]
+    public void QuizAndSectionLevelFieldsHaveNoNumber()
+    {
+        var fields = DocumentTextInventory.Enumerate(FullDocument());
+
+        Assert.Null(First(fields, TextFieldKind.QuizTitle).ItemNumber);
+        Assert.Null(First(fields, TextFieldKind.QuizDescription).ItemNumber);
+        Assert.Null(First(fields, TextFieldKind.SectionTitle).ItemNumber);
+    }
+
+    [Theory]
+    [InlineData(TextFieldKind.ChoiceText, "Choice", 3, "Q3 · Choice")]
+    [InlineData(TextFieldKind.QuestionPrompt, "Question prompt", 1, "Q1 · Question prompt")]
+    [InlineData(TextFieldKind.StudyCardFront, "Study card (front)", 2, "Card 2 · Study card (front)")]
+    public void WhereLabelPrefixesTheNumber(TextFieldKind kind, string label, int number, string expected)
+    {
+        var field = new TextField(kind, label, null, null, () => "", _ => { }, itemNumber: number);
+        Assert.Equal(expected, field.WhereLabel);
+    }
+
+    [Fact]
+    public void WhereLabelIsJustTheLabelWhenThereIsNoNumber()
+    {
+        var field = new TextField(TextFieldKind.QuizTitle, "Quiz title", null, null, () => "", _ => { });
+        Assert.Equal("Quiz title", field.WhereLabel);
+    }
+
     private static TextField First(IReadOnlyList<TextField> fields, TextFieldKind kind) =>
         fields.First(f => f.Kind == kind);
 }

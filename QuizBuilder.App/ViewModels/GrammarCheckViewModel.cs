@@ -175,7 +175,7 @@ public sealed class GrammarCheckViewModel : ViewModelBase
                 if (!selection.BackMap.TryGetValue(s.FieldId, out var field))
                     continue;
                 var replaceable = selection.Replaceable.TryGetValue(s.FieldId, out var r) && r;
-                Suggestions.Add(new GrammarSuggestionRow(s, field, replaceable, field.Label));
+                Suggestions.Add(new GrammarSuggestionRow(s, field, replaceable, field.WhereLabel));
             }
 
             OnPropertyChanged(nameof(HasSuggestions));

@@ -122,6 +122,10 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 86, "2026-12-11", new[]
+        {
+            "Spell check and AI grammar review now show the question number next to each finding (e.g. \"Q3 · Choice\"), so you can tell exactly which question an issue is in — not just which section. Study-card findings are labelled \"Card 1\", \"Card 2\", and so on.",
+        }),
         new VersionEntry("0.26.0", 85, "2026-12-10", new[]
         {
             "Bank images: the same picture attached to more than one question is now reliably stored only once, even if it was added from differently-named files (e.g. the same image saved as .png on one question and .jpg on another). The app now recognises the image by its actual content, not its filename.",

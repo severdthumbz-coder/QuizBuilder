@@ -1076,6 +1076,32 @@ def check_take_window_virtualized():
         ok("take window uses a virtualizing ListBox with ScrollIntoView resume")
 
 
+def check_review_where_label():
+    """
+    [25] The spell and grammar dialogs show the item number (WhereLabel).
+
+    A finding should read "Q3 · Choice" / "Card 2 · ..." so the author knows the
+    exact question/card, not just the section. Both review VMs must surface
+    TextField.WhereLabel (which folds in ItemNumber) rather than the bare Label.
+    """
+    print("\n[25] Review dialogs show the question/card number (WhereLabel)")
+
+    inv = os.path.join(ROOT, "QuizBuilder.Core/Services/DocumentTextInventory.cs")
+    if os.path.exists(inv):
+        s = open(inv, encoding="utf-8").read()
+        if "WhereLabel" not in s or "ItemNumber" not in s:
+            fail("DocumentTextInventory is missing ItemNumber/WhereLabel")
+
+    for rel in ("QuizBuilder.App/ViewModels/SpellCheckViewModel.cs",
+                "QuizBuilder.App/ViewModels/GrammarCheckViewModel.cs"):
+        path = os.path.join(ROOT, rel)
+        if os.path.exists(path) and "WhereLabel" not in open(path, encoding="utf-8").read():
+            fail(f"{rel} shows Field.Label instead of Field.WhereLabel (no item number)")
+
+    if not failures:
+        ok("both review dialogs surface the item number via WhereLabel")
+
+
 def main():
     print("=" * 60)
     print("  Quiz Builder pre-build validation")
@@ -1105,6 +1131,7 @@ def main():
     check_atomic_store_writes()
     check_study_mode_answer_lock()
     check_take_window_virtualized()
+    check_review_where_label()
 
     print("\n" + "=" * 60)
     if failures:

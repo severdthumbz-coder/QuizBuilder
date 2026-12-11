@@ -1,10 +1,46 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 85 (stage `quizbuilder-android-parity`)
-**Deliverable:** `QuizBuilder v0.26.0.85.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b85 = review fix #5 (last actionable review item): bank image extension sniffed from bytes
-so identical images dedupe across upload names. b84 (perf cluster) is CI-GREEN, confirmed by J. The code
-review's actionable list is now fully cleared (preview virtualization intentionally deferred).**
+**Last shipped:** v0.26.0 build 86 (stage `quizbuilder-android-parity`)
+**Deliverable:** `QuizBuilder v0.26.0.86.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b86 = J request: question/card numbers in the spell + grammar review dialogs. First of two
+(b86 numbers now → b87 GrammarBot + custom provider). b85 is CI-GREEN, confirmed by J.**
+
+---
+
+## Spell-check confirmation (J asked): Replace DOES work
+
+`SpellCheckViewModel.Replace` → `SpellFixApplier.Apply` splices the correction at the exact offset,
+routes through `IQuizDocumentService` (title/description/section/study-card use dedicated calls;
+question-internal raw-sets + `NotifyQuestionChanged`), captures undo, handles a word appearing twice in
+one field (only the targeted instance), and re-runs the review. Confirmed working, no change needed.
+
+## b86 — question/card numbers in the review dialogs (J request)
+
+**Finding:** the spell + grammar dialogs grouped by section and labelled the field ("Choice", "Question
+prompt") but didn't say WHICH question. J wanted the question number, and the same for flash cards.
+
+**Fix:** `TextField` gained `int? ItemNumber` — the 1-based position of the owning item (question within
+its SECTION, resetting each section; study card within the deck). Computed in
+`DocumentTextInventory.Enumerate` (question loop counter → threaded through `AddTypeSpecific`/`AddChoices`/
+`AddStringList`/inline match+rubric; study-card loop counter). Quiz title/description and section titles
+carry null. New `TextField.WhereLabel` renders "Q{n} · {label}", "Card {n} · {label}", or just {label}.
+Both dialogs switched to it: `SpellCheckViewModel.Where => Field.WhereLabel`, and the grammar row passes
+`field.WhereLabel`.
+
+Proven in `tools/port/review_item_number_port.py` (per-section reset + label format). C# tests: numbering
+resets per section, choices inherit their question's number, cards numbered in deck, quiz/section fields
+null, WhereLabel format. New validate check **[25]**. ALL 25 PASS.
+
+`TextField` ctor param is optional (additive — existing test constructions unaffected); Enumerate
+signature unchanged (private helpers only). Core + App VMs, ordinary risk.
+
+**Next (b87):** GrammarBot provider + generic custom provider. J has a GrammarBot API key; GrammarBot uses
+its OWN API (form-in, matches[]-out), NOT the OpenAI-style chat shape the current LocalEndpoint/Claude
+providers speak — so it needs a dedicated adapter, not a drop-in enum value. J chose "Both": a dedicated
+GrammarBot option AND a generic custom (OpenAI-style) endpoint+key option. Provider enum is
+`AiProvider { Off, LocalEndpoint, Claude }` in ISettingsService.cs:528; keys via DPAPI TokenProtector.
+
+---
 
 ---
 
