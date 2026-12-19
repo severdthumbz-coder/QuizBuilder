@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using Microsoft.Win32;
 using QuizBuilder.App.ViewModels;
 
 namespace QuizBuilder.App.Views;
@@ -24,8 +25,25 @@ public partial class SettingsView : UserControl
             {
                 _viewModel.RefreshSections();
                 _viewModel.RefreshSpellWords();
+                _viewModel.RefreshDictionaryPacks();
             }
         };
+
+        // Importing a dictionary opens a file dialog — a view concern — then
+        // hands the chosen path to the VM, mirroring the AI-key flow.
+        _viewModel.DictionaryImportRequested += OnDictionaryImportRequested;
+    }
+
+    private void OnDictionaryImportRequested(object? sender, EventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Filter = "Dictionary word list (*.txt)|*.txt|All files (*.*)|*.*",
+            Title = "Import dictionary word list",
+        };
+
+        if (dialog.ShowDialog() == true)
+            _viewModel.ImportDictionaryFile(dialog.FileName);
     }
 
     /// <summary>

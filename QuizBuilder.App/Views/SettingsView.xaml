@@ -594,6 +594,78 @@
                 </StackPanel>
             </Border>
 
+            <!-- Dictionary packs (add-on domain dictionaries) -->
+            <Border Style="{StaticResource SectionCard}">
+                <StackPanel>
+                    <TextBlock Text="Dictionary packs" Style="{StaticResource SectionHeading}" />
+                    <TextBlock Text="Turn on a pack to teach the spell-checker a whole field's vocabulary at once, so domain terms stop being flagged. For example, the Legal &amp; Real Estate pack covers words like escheat, estoppel, lis pendens and seisin. You can also import your own word list (a plain .txt file, one word per line)."
+                               Style="{StaticResource Hint}"
+                               TextWrapping="Wrap" />
+
+                    <ItemsControl ItemsSource="{Binding DictionaryPacks}" Margin="0,10,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource Brush.SurfaceSunken}"
+                                        Padding="10,8" Margin="0,0,0,6">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <CheckBox Grid.Column="0"
+                                                  IsChecked="{Binding IsEnabled}"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,10,0" />
+
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontFamily="{DynamicResource Font.Family}"
+                                                       FontSize="{DynamicResource Font.Size.Body}"
+                                                       Foreground="{DynamicResource Brush.TextPrimary}" />
+                                            <TextBlock Text="{Binding Detail}"
+                                                       FontFamily="{DynamicResource Font.Family}"
+                                                       FontSize="{DynamicResource Font.Size.Caption}"
+                                                       Foreground="{DynamicResource Brush.TextSecondary}" />
+                                        </StackPanel>
+
+                                        <Button Grid.Column="2"
+                                                Content="Remove"
+                                                Command="{Binding RemoveCommand}"
+                                                Visibility="{Binding CanRemove, Converter={StaticResource BoolVis}}"
+                                                Padding="8,2"
+                                                Cursor="Hand"
+                                                Background="Transparent"
+                                                Foreground="{DynamicResource Brush.Error}"
+                                                BorderBrush="{DynamicResource Brush.Border}"
+                                                BorderThickness="1"
+                                                FontFamily="{DynamicResource Font.Family}"
+                                                FontSize="{DynamicResource Font.Size.Caption}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Content="Import dictionary..."
+                                Command="{Binding ImportDictionaryCommand}"
+                                Padding="12,5"
+                                Cursor="Hand"
+                                FontFamily="{DynamicResource Font.Family}"
+                                FontSize="{DynamicResource Font.Size.Body}" />
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding DictionaryImportError}"
+                               Style="{StaticResource Hint}"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,0"
+                               Foreground="{DynamicResource Brush.Error}"
+                               Visibility="{Binding HasDictionaryImportError, Converter={StaticResource BoolVis}}" />
+                </StackPanel>
+            </Border>
+
             <!-- Special characters -->
             <Border Style="{StaticResource SectionCard}">
                 <StackPanel>

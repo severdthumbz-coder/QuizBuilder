@@ -79,4 +79,15 @@
     <EmbeddedResource Include="Resources\Dictionaries\en_US.aff" />
   </ItemGroup>
 
+  <!--
+    Add-on dictionary packs (Legal & Real Estate, Math, Medical, US place
+    names): plain .txt word lists embedded alongside the base dictionary so they
+    travel inside the single-file exe. DictionaryPackStore discovers them by
+    enumerating embedded resource names under this folder, so dropping another
+    .txt here ships a new built-in pack with no code change. Data, not code.
+  -->
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\Dictionaries\Packs\*.txt" />
+  </ItemGroup>
+
 </Project>

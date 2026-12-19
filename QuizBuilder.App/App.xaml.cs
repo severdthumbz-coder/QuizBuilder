@@ -90,6 +90,9 @@ public partial class App : Application
         // one store with the review panel.
         services.AddSingleton<ISpellDictionary, HunspellDictionary>();
         services.AddSingleton<SpellIgnoreListStore>();
+        // Add-on dictionary packs (Legal, Math, …): the offline provider composes
+        // the enabled packs over the Hunspell base per review.
+        services.AddSingleton<DictionaryPackStore>();
         services.AddSingleton<ITextReviewProvider, OfflineSpellProvider>();
         services.AddSingleton<SpellFixApplier>();
 

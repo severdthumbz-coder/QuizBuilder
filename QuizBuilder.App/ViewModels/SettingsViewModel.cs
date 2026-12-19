@@ -92,19 +92,22 @@ public sealed class SettingsViewModel : ViewModelBase
     private readonly IAutoSaveService _autoSave;
     private readonly IUndoService _undo;
     private readonly SpellIgnoreListStore _spellDictionary;
+    private readonly DictionaryPackStore _dictionaryPacks;
 
     public SettingsViewModel(
         ISettingsService settings,
         IQuizDocumentService document,
         IAutoSaveService autoSave,
         IUndoService undo,
-        SpellIgnoreListStore spellDictionary)
+        SpellIgnoreListStore spellDictionary,
+        DictionaryPackStore dictionaryPacks)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _document = document ?? throw new ArgumentNullException(nameof(document));
         _autoSave = autoSave ?? throw new ArgumentNullException(nameof(autoSave));
         _undo = undo ?? throw new ArgumentNullException(nameof(undo));
         _spellDictionary = spellDictionary ?? throw new ArgumentNullException(nameof(spellDictionary));
+        _dictionaryPacks = dictionaryPacks ?? throw new ArgumentNullException(nameof(dictionaryPacks));
 
         // The saved depth is only a number until it is pushed into the service
         // that enforces it.
@@ -113,8 +116,10 @@ public sealed class SettingsViewModel : ViewModelBase
         DefaultPoints = BuildDefaultPointsRows();
         RefreshSections();
         RefreshSpellWords();
+        RefreshDictionaryPacks();
 
         AddSpellWordCommand = new RelayCommand(AddSpellWord, () => CanAddSpellWord);
+        ImportDictionaryCommand = new RelayCommand(ImportDictionary);
 
         AddSymbolCommand = new RelayCommand(AddSymbol, () => CanAddSymbol);
         AddPairCommand = new RelayCommand(AddPair, () => CanAddPair);
@@ -935,6 +940,76 @@ public sealed class SettingsViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasNoSpellWords));
     }
 
+    // ----- Dictionary packs (add-on domain dictionaries) ------------------ //
+
+    /// <summary>
+    /// Available add-on dictionary packs (Legal &amp; Real Estate, Math, …,
+    /// plus any imported), each a row with an enable toggle. Turning one on adds
+    /// its words to the offline spell-checker so domain terms stop being flagged.
+    /// </summary>
+    public ObservableCollection<DictionaryPackRow> DictionaryPacks { get; } = new();
+
+    public bool HasDictionaryPacks => DictionaryPacks.Count > 0;
+
+    /// <summary>Raised when the user asks to import a .txt dictionary; the view
+    /// opens a file dialog (a view concern) and calls <see cref="ImportDictionaryFile"/>.</summary>
+    public event EventHandler? DictionaryImportRequested;
+
+    public RelayCommand ImportDictionaryCommand { get; private set; } = null!;
+
+    private void ImportDictionary() => DictionaryImportRequested?.Invoke(this, EventArgs.Empty);
+
+    private string _dictionaryImportError = string.Empty;
+    /// <summary>Last import error, shown under the Import button; empty when none.</summary>
+    public string DictionaryImportError
+    {
+        get => _dictionaryImportError;
+        private set { SetProperty(ref _dictionaryImportError, value); OnPropertyChanged(nameof(HasDictionaryImportError)); }
+    }
+    public bool HasDictionaryImportError => !string.IsNullOrEmpty(DictionaryImportError);
+
+    /// <summary>Called by the view once the user has chosen a .txt file.</summary>
+    public void ImportDictionaryFile(string path)
+    {
+        try
+        {
+            _dictionaryPacks.Import(path);
+            DictionaryImportError = string.Empty;
+            RefreshDictionaryPacks();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DictionaryImportError = $"Couldn't import that dictionary: {ex.Message}";
+        }
+    }
+
+    private void SetPackEnabled(string packId, bool enabled)
+    {
+        _dictionaryPacks.SetEnabled(packId, enabled);
+    }
+
+    private void RemovePack(string packId)
+    {
+        _dictionaryPacks.RemoveImported(packId);
+        RefreshDictionaryPacks();
+    }
+
+    public void RefreshDictionaryPacks()
+    {
+        DictionaryPacks.Clear();
+        foreach (var pack in _dictionaryPacks.AllPacks()
+                     .OrderByDescending(p => p.IsBuiltIn)
+                     .ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            DictionaryPacks.Add(new DictionaryPackRow(
+                pack,
+                isEnabled: _dictionaryPacks.IsEnabled(pack.Id),
+                onToggle: SetPackEnabled,
+                onRemove: pack.IsBuiltIn ? null : new RelayCommand(() => RemovePack(pack.Id))));
+        }
+        OnPropertyChanged(nameof(HasDictionaryPacks));
+    }
+
     // ----- Editor: special characters & auto-replace ---------------------- //
 
     private EditorSettings Editor => _settings.Current.Editor;
@@ -1157,6 +1232,52 @@ public sealed class SpellWordRow
 
     public string Word { get; }
     public RelayCommand RemoveCommand { get; }
+}
+
+/// <summary>One add-on dictionary pack as a settings row: name, word count, an
+/// enable toggle, and (for imported packs) a remove command.</summary>
+public sealed class DictionaryPackRow : ViewModelBase
+{
+    private readonly Action<string, bool> _onToggle;
+    private bool _isEnabled;
+
+    public DictionaryPackRow(
+        QuizBuilder.Core.Services.WordListPack pack,
+        bool isEnabled,
+        Action<string, bool> onToggle,
+        RelayCommand? onRemove)
+    {
+        Id = pack.Id;
+        Name = pack.Name;
+        WordCount = pack.WordCount;
+        IsBuiltIn = pack.IsBuiltIn;
+        _isEnabled = isEnabled;
+        _onToggle = onToggle;
+        RemoveCommand = onRemove;
+    }
+
+    public string Id { get; }
+    public string Name { get; }
+    public int WordCount { get; }
+    public bool IsBuiltIn { get; }
+
+    /// <summary>A short "164 words" / "built-in" descriptor for the row.</summary>
+    public string Detail => IsBuiltIn ? $"Built-in · {WordCount} words" : $"Imported · {WordCount} words";
+
+    /// <summary>Null for built-in packs (they can't be removed, only disabled).</summary>
+    public RelayCommand? RemoveCommand { get; }
+
+    public bool CanRemove => RemoveCommand is not null;
+
+    public bool IsEnabled
+    {
+        get => _isEnabled;
+        set
+        {
+            if (SetProperty(ref _isEnabled, value))
+                _onToggle(Id, value);
+        }
+    }
 }
 
 /// <summary>A selectable AI provider with a human-readable label for the dropdown.</summary>

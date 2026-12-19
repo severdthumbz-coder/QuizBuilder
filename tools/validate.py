@@ -1142,6 +1142,45 @@ def check_grammar_providers():
         ok("GrammarBot + custom providers reach the dispatcher and DI")
 
 
+def check_dictionary_packs():
+    """
+    [27] Add-on dictionary packs wired end to end.
+
+    b88 lets the offline spell-checker layer domain word-lists (Legal, Math, …)
+    over the Hunspell base via CompositeSpellDictionary + WordListPackParser
+    (Core, tested) and DictionaryPackStore (App discovery/IO). Guard: the Core
+    pieces exist, the offline provider composes packs, DI constructs the store,
+    the bundled .txt packs are embedded in the csproj, and the pack files exist.
+    """
+    print("\n[27] Add-on dictionary packs wired")
+
+    for rel in ("QuizBuilder.Core/Services/CompositeSpellDictionary.cs",
+                "QuizBuilder.Core/Services/WordListPackParser.cs",
+                "QuizBuilder.Core/Services/WordListPack.cs",
+                "QuizBuilder.App/Services/DictionaryPackStore.cs"):
+        if not os.path.exists(os.path.join(ROOT, rel)):
+            fail(f"{rel} is missing")
+
+    prov = os.path.join(ROOT, "QuizBuilder.App/Services/OfflineSpellProvider.cs")
+    if os.path.exists(prov) and "CompositeSpellDictionary" not in open(prov, encoding="utf-8").read():
+        fail("OfflineSpellProvider does not compose dictionary packs")
+
+    di = os.path.join(ROOT, "QuizBuilder.App/App.xaml.cs")
+    if os.path.exists(di) and "DictionaryPackStore" not in open(di, encoding="utf-8").read():
+        fail("App DI never registers DictionaryPackStore")
+
+    csproj = os.path.join(ROOT, "QuizBuilder.App/QuizBuilder.App.csproj")
+    if os.path.exists(csproj) and "Dictionaries\\Packs" not in open(csproj, encoding="utf-8").read():
+        fail("csproj does not embed the dictionary pack .txt files")
+
+    packdir = os.path.join(ROOT, "QuizBuilder.App/Resources/Dictionaries/Packs")
+    if not os.path.isdir(packdir) or not any(f.endswith(".txt") for f in os.listdir(packdir)):
+        fail("no bundled dictionary pack .txt files found")
+
+    if not failures:
+        ok("dictionary packs: Core + store + provider + DI + embedded packs present")
+
+
 def main():
     print("=" * 60)
     print("  Quiz Builder pre-build validation")
@@ -1173,6 +1212,7 @@ def main():
     check_take_window_virtualized()
     check_review_where_label()
     check_grammar_providers()
+    check_dictionary_packs()
 
     print("\n" + "=" * 60)
     if failures:

@@ -1,0 +1,53 @@
+# name: US Place Names
+# US cities, towns and counties (with a NY focus) a dictionary may flag.
+Albany
+Amherst
+Binghamton
+Bronx
+Brooklyn
+Buffalo
+Catskill
+Catskills
+Cheektowaga
+Chautauqua
+Elmira
+Hauppauge
+Hempstead
+Irondequoit
+Islip
+Ithaca
+Kingston
+Mamaroneck
+Massapequa
+Nyack
+Ossining
+Peekskill
+Poughkeepsie
+Ronkonkoma
+Rhinebeck
+Schenectady
+Syracuse
+Tarrytown
+Ticonderoga
+Tonawanda
+Utica
+Valhalla
+Watertown
+Yonkers
+Albuquerque
+Allentown
+Baton Rouge
+Bexar
+Boise
+Cincinnati
+Cupertino
+Des Moines
+Kalamazoo
+Milwaukee
+Scottsdale
+Spokane
+Tallahassee
+Tucson
+Tuscaloosa
+Wichita
+Worcester

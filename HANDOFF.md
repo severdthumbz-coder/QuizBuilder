@@ -1,9 +1,47 @@
 # Quiz Builder — Project Handoff
 
-**Last shipped:** v0.26.0 build 87 (stage `quizbuilder-android-parity`)
-**Deliverable:** `QuizBuilder v0.26.0.87.zip` (kept in a sibling `archives/` folder, outside the repo tree)
-**Status:** **b87 = GrammarBot + custom AI-review providers (J has a GrammarBot key). Completes the
-2-build spell/grammar request (b86 numbers ✓, b87 providers). b86 is CI-GREEN, confirmed by J.**
+**Last shipped:** v0.26.0 build 88 (stage `quizbuilder-android-parity`)
+**Deliverable:** `QuizBuilder v0.26.0.88.zip` (kept in a sibling `archives/` folder, outside the repo tree)
+**Status:** **b88 = add-on dictionary packs for the offline spell-checker (J's request after a real-world
+NY real-estate quiz drowned the typos in domain false-positives). b87 is CI-GREEN, confirmed by J.**
+
+---
+
+## b88 — add-on dictionary packs (J request)
+
+**Why:** reviewing J's 445-question NY real-estate .qbx, the offline Hunspell checker flagged ~60 domain
+terms (servient, estoppel, lis pendens, escheat, habendum, seisin, …) as misspellings, burying the real
+typos (onlhy, uncappped). J asked whether the checker could take add-on dictionaries (law/math/etc.).
+
+**Design — one clean seam, no engine change.** The spell pipeline already depends on
+`ISpellDictionary` (IsKnown/Suggest), implemented by `HunspellDictionary` (App, embedded en_US). b88 adds:
+- Core `WordListPack` (named word set, built-in vs imported), `WordListPackParser` (parse a simple .txt:
+  one word/line, `#` comments, `# name:` header; dedupe case-insensitive), and
+  `CompositeSpellDictionary : ISpellDictionary` — IsKnown = base OR any enabled pack (case-insensitive),
+  Suggest = base only. All pure, proven in `tools/port/dictionary_pack_port.py`, tested in
+  `DictionaryPackTests`.
+- App `DictionaryPackStore`: discovers BUILT-IN packs by enumerating embedded resources under
+  `Resources/Dictionaries/Packs/*.txt` (drop a .txt → new pack, no code), plus IMPORTED packs copied into
+  a `Dictionaries/` folder beside settings.json. Enabled ids persist in `AppSettings.Extra`
+  ("spellcheck.enabledPacks"), mirroring `SpellIgnoreListStore`. Off by default.
+- `OfflineSpellProvider` now composes `new CompositeSpellDictionary(base, store.EnabledPacks())` PER
+  REVIEW, so toggling a pack takes effect with no restart.
+- DI registers `DictionaryPackStore`. Settings UI: a "Dictionary packs" card — checkbox per pack with a
+  "Built-in · N words" detail, Remove on imported packs, and "Import dictionary…" (OpenFileDialog in the
+  view, mirroring the AI-key flow → `SettingsViewModel.ImportDictionaryFile`). New `DictionaryPackRow` VM.
+
+**Bundled packs** (J chose all four): legal-real-estate.txt (164), math-measurements.txt,
+medical-science.txt, us-place-names.txt (incl. Rhinebeck, Binghamton). Format = simple .txt (J's choice),
+same as import.
+
+**csproj:** `<EmbeddedResource Include="Resources\Dictionaries\Packs\*.txt" />`. New validate check **[27]**.
+Core tests pass; the embedded-resource enumeration + single-file publish is the one bit only a real run
+confirms (same caveat as HunspellDictionary itself). CANNOT compile/validate fully in the cloud container
+(no .NET SDK, repo reached via the device FILE bridge — no shell on J's PC) — CI is the proof.
+
+**Container note:** this build was done after a container reset; the repo was read/edited through the
+remote-devices file bridge against J's folder `…\Builds\QuizBuilder`, then written back. Build/CI/publish
+run on J's machine.
 
 ---
 

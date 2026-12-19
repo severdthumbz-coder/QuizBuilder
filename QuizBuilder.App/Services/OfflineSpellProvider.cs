@@ -13,18 +13,30 @@ namespace QuizBuilder.App.Services;
 /// </summary>
 public sealed class OfflineSpellProvider : ITextReviewProvider
 {
-    private readonly SpellReviewEngine _engine;
+    private readonly ISpellDictionary _baseDictionary;
     private readonly SpellIgnoreListStore _ignoreList;
+    private readonly DictionaryPackStore _packs;
 
-    public OfflineSpellProvider(ISpellDictionary dictionary, SpellIgnoreListStore ignoreList)
+    public OfflineSpellProvider(
+        ISpellDictionary dictionary,
+        SpellIgnoreListStore ignoreList,
+        DictionaryPackStore packs)
     {
-        ArgumentNullException.ThrowIfNull(dictionary);
-        _engine = new SpellReviewEngine(dictionary);
+        _baseDictionary = dictionary ?? throw new ArgumentNullException(nameof(dictionary));
         _ignoreList = ignoreList ?? throw new ArgumentNullException(nameof(ignoreList));
+        _packs = packs ?? throw new ArgumentNullException(nameof(packs));
     }
 
     public string DisplayName => "Spelling (offline)";
 
-    public IReadOnlyList<TextIssue> Review(IReadOnlyList<TextField> fields) =>
-        _engine.Review(fields, _ignoreList.GetWords());
+    public IReadOnlyList<TextIssue> Review(IReadOnlyList<TextField> fields)
+    {
+        // Compose the dictionary fresh per review so toggling a pack in Settings
+        // takes effect immediately, with no restart. Building the composite is
+        // cheap (a flattened word set); when no pack is enabled it's just the
+        // base dictionary's behaviour, unchanged from before this feature.
+        var dictionary = new CompositeSpellDictionary(_baseDictionary, _packs.EnabledPacks());
+        var engine = new SpellReviewEngine(dictionary);
+        return engine.Review(fields, _ignoreList.GetWords());
+    }
 }

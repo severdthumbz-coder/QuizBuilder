@@ -122,6 +122,10 @@ public sealed class HelpViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<VersionEntry> History { get; } = new[]
     {
+        new VersionEntry("0.26.0", 88, "2026-12-19", new[]
+        {
+            "Spell check gets add-on dictionary packs (Settings → Dictionary packs). Turn on a pack — Legal & Real Estate, Math & Measurements, Medical & Science, or US Place Names — to teach the checker a whole field's vocabulary at once, so terms like escheat, estoppel, hypotenuse or Rhinebeck stop being flagged. You can also import your own word list (a plain .txt file, one word per line). Packs are off by default and layer on top of the built-in dictionary without changing it.",
+        }),
         new VersionEntry("0.26.0", 87, "2026-12-11", new[]
         {
             "AI grammar review now supports two more providers (Settings → AI grammar review): GrammarBot (grammarbot.io) — enter your GrammarBot API key and it works directly; and a Custom endpoint for any OpenAI-style service, where you set the URL and key yourself. The existing Local endpoint and Claude options are unchanged, and the whole feature stays off until you choose a provider.",
